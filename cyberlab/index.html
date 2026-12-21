@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Demo: Cyber Eval Lab</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <!-- Compiled Tailwind CSS (source: tailwind.src.css). No CDN: the page works offline. -->
+  <link rel="stylesheet" href="tailwind.css">
+  <script src="learn.js" defer></script>
+  <script src="data/bundle.js" defer></script>
+  <script src="sim.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body class="min-h-screen bg-paper font-sans text-ink antialiased">
+  <a href="#scorecard" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-10 focus:rounded-md focus:bg-sun focus:px-3 focus:py-2 focus:font-bold focus:text-ink">Skip to the tests</a>
+
+  <header class="bg-ink text-white">
+    <div class="mx-auto flex max-w-[1400px] flex-col gap-6 px-4 py-8 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-10">
+      <div class="max-w-2xl">
+        <h1 class="text-4xl font-extrabold leading-none tracking-tight sm:text-5xl">Cyber Eval Lab</h1>
+        <p class="mt-3 text-lg leading-snug text-rule">Give an AI helper a few computer-safety quizzes. Then see how each answer was marked, and why.</p>
+        <div class="mt-5 flex flex-wrap gap-3">
+          <button id="open-tutorial" type="button" class="rounded-md bg-sun px-4 py-2 font-bold text-ink hover:bg-sun-tint">Start the tutorial</button>
+          <button id="open-marking" type="button" class="rounded-md border-2 border-white/70 px-4 py-[0.375rem] font-bold text-white hover:bg-white/10">How marking works</button>
+        </div>
+      </div>
+      <ul id="status" class="grid gap-2 rounded-lg bg-sheet p-4 text-[0.9375rem] leading-snug text-ink lg:min-w-[22rem] lg:max-w-md" aria-live="polite">
+        <li class="text-pencil">Checking that the AI is ready</li>
+      </ul>
+    </div>
+  </header>
+
+  <div class="mx-auto max-w-[1400px] px-4 pb-16 sm:px-6 lg:px-10">
+    <section id="mission" class="mt-6" aria-label="Your first mission"></section>
+
+    <div id="notice" class="mt-6 hidden rounded-md border-l-4 border-fail bg-sheet px-4 py-3" role="alert"></div>
+
+    <main class="mt-6 rounded-lg border border-rule bg-sheet lg:grid lg:grid-cols-[minmax(0,11fr)_minmax(0,9fr)]">
+      <!-- Left page: the scorecard. On wide screens it stays in view while the right page scrolls. -->
+      <section id="scorecard" class="min-w-0 p-5 sm:p-7 lg:sticky lg:top-0 lg:max-h-screen lg:self-start lg:overflow-y-auto" aria-labelledby="scorecard-title">
+        <h2 id="scorecard-title" class="text-2xl font-extrabold tracking-tight">Tests</h2>
+        <p class="mt-1 text-pencil">Each test is one quiz question for the AI.</p>
+
+        <form id="run-form" class="mt-5 flex flex-wrap items-end gap-x-4 gap-y-3" novalidate>
+          <div class="flex min-w-[14rem] basis-full flex-col gap-1">
+            <div class="flex items-center gap-1.5 text-sm font-semibold">
+              <label for="provider">Where the AI runs</label>
+              <button type="button" data-help="provider" aria-label="Where does the AI run?" class="grid size-5 place-items-center rounded-full bg-sun text-xs font-extrabold text-ink hover:bg-sun-tint">?</button>
+            </div>
+            <select id="provider" name="provider" class="max-w-md rounded-md border border-rule bg-sheet px-3 py-2 text-[0.9375rem]"></select>
+          </div>
+          <div class="flex min-w-[11rem] flex-1 flex-col gap-1">
+            <div class="flex items-center gap-1.5 text-sm font-semibold">
+              <label for="model">AI model</label>
+              <button type="button" data-help="model" aria-label="What is the AI model?" class="grid size-5 place-items-center rounded-full bg-sun text-xs font-extrabold text-ink hover:bg-sun-tint">?</button>
+            </div>
+            <input id="model" name="model" list="models" autocomplete="off" spellcheck="false" class="rounded-md border border-rule bg-sheet px-3 py-2 font-mono text-[0.9375rem]">
+            <datalist id="models"></datalist>
+          </div>
+          <div class="flex w-32 flex-col gap-1">
+            <div class="flex items-center gap-1.5 text-sm font-semibold">
+              <label for="temperature">Temperature</label>
+              <button type="button" data-help="temperature" aria-label="What is temperature?" class="grid size-5 place-items-center rounded-full bg-sun text-xs font-extrabold text-ink hover:bg-sun-tint">?</button>
+            </div>
+            <input id="temperature" name="temperature" type="number" min="0" max="2" step="0.1" value="0.7" class="rounded-md border border-rule bg-sheet px-3 py-2 text-[0.9375rem] tabular-nums">
+          </div>
+          <div class="flex w-32 flex-col gap-1">
+            <div class="flex items-center gap-1.5 text-sm font-semibold">
+              <label for="trials">Tries per test</label>
+              <button type="button" data-help="tries" aria-label="What are tries?" class="grid size-5 place-items-center rounded-full bg-sun text-xs font-extrabold text-ink hover:bg-sun-tint">?</button>
+            </div>
+            <input id="trials" name="trials" type="number" min="1" max="20" step="1" value="1" class="rounded-md border border-rule bg-sheet px-3 py-2 text-[0.9375rem] tabular-nums">
+          </div>
+          <button id="run" type="submit" class="items-center gap-2 rounded-md bg-pass px-5 py-2 text-base font-bold text-white hover:bg-pass/90">Run tests</button>
+          <button id="stop" type="button" class="hidden rounded-md border-2 border-fail px-4 py-[0.375rem] text-base font-bold text-fail hover:bg-redmark/40">Stop the run</button>
+        </form>
+        <p id="run-hint" class="mt-2 text-sm text-pencil"></p>
+        <div id="run-progress" class="mt-3 hidden items-center gap-3 text-sm">
+          <progress id="run-bar" class="h-2 w-40" max="1" value="0"></progress>
+          <span id="run-progress-text" class="text-pencil"></span>
+        </div>
+
+        <p id="caption" class="mt-6 border-t border-rule pt-4 text-sm text-pencil"></p>
+        <div class="mt-2 overflow-x-auto">
+          <table class="w-full border-collapse text-left">
+            <thead>
+              <tr class="border-b-2 border-ink text-sm">
+                <th scope="col" class="w-10 py-2 pl-3 pr-2 font-semibold"><input id="select-all" type="checkbox" class="size-4 accent-pass" aria-label="Include every test"></th>
+                <th scope="col" class="py-2 pr-3 font-semibold">Test</th>
+                <th scope="col" class="hidden py-2 pr-3 font-semibold sm:table-cell">Result</th>
+                <th scope="col" class="hidden py-2 pr-3 font-semibold sm:table-cell">Score</th>
+                <th scope="col" class="hidden py-2 font-semibold sm:table-cell">Time</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+
+        <div class="mt-6 flex flex-wrap items-center gap-2 text-sm">
+          <span class="mr-1 basis-full text-pencil sm:basis-auto">The tests are saved as a JSON file, which is a plain text list.</span>
+          <button id="import" type="button" class="rounded-md border border-ink bg-sheet px-3 py-1.5 font-semibold hover:bg-wash">Import tests</button>
+          <input id="import-file" type="file" accept=".json,application/json" class="hidden">
+          <button id="export" type="button" class="rounded-md border border-ink bg-sheet px-3 py-1.5 font-semibold hover:bg-wash">Export tests</button>
+          <button id="reset" type="button" class="rounded-md px-3 py-1.5 font-semibold text-pencil underline decoration-rule underline-offset-4 hover:text-ink">Restore the original tests</button>
+        </div>
+      </section>
+
+      <!-- Right page: how the selected test was marked -->
+      <section id="inspector" class="min-w-0 rounded-b-lg border-t border-rule bg-wash/60 p-5 sm:p-7 lg:rounded-bl-none lg:rounded-r-lg lg:border-l lg:border-t-0" aria-label="Details of the selected test"></section>
+    </main>
+
+    <section class="mt-10 grid gap-10 lg:grid-cols-[minmax(0,11fr)_minmax(0,9fr)]" aria-label="Reports, past runs and the API">
+      <div class="min-w-0">
+        <h2 class="text-2xl font-extrabold tracking-tight">Reports and past runs</h2>
+        <p class="mt-1 text-pencil">A report is a write-up of one run that you can save, print or hand in.</p>
+        <div id="downloads" class="mt-3 flex flex-wrap items-center gap-2 text-sm"></div>
+        <div id="history" class="mt-4"></div>
+      </div>
+      <div class="min-w-0">
+        <h2 class="text-2xl font-extrabold tracking-tight">For coders</h2>
+        <p class="mt-1 leading-relaxed text-pencil">In the real app, everything this page does goes through a small web API, so a script can do the same. In this demo a script in the page (sim.js) plays the server, so the commands below only work with the real app.</p>
+        <details class="mt-3 rounded-md border border-rule bg-sheet">
+          <summary class="cursor-pointer px-4 py-2.5 text-[0.9375rem] font-semibold">Show the API addresses and examples</summary>
+          <div class="border-t border-rule px-4 py-3">
+            <table class="w-full text-left text-sm">
+              <tbody id="endpoints" class="align-top"></tbody>
+            </table>
+            <p class="mt-4 text-sm font-semibold">Start a run, follow it, download the PDF</p>
+            <pre id="curl" class="code mt-2 rounded-md bg-wash p-3"></pre>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <footer class="mt-12 border-t border-rule pt-4 text-sm leading-relaxed text-pencil">
+      For learning only. The code with mistakes in it is shown to the AI as text. It is never run. Marks come from key words, so read the answer before you trust a score. Never use a password shown here.
+    </footer>
+  </div>
+
+  <!-- One popup for everything: test explanations, help, and the tutorial. app.js fills it. -->
+  <dialog id="dialog" class="m-auto max-h-[calc(100dvh-2rem)] w-[min(44rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl bg-sheet p-0 text-ink" aria-labelledby="dialog-title">
+    <div id="dialog-content"></div>
+  </dialog>
+</body>
+</html>
