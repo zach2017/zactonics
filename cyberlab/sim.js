@@ -20,7 +20,7 @@
 "use strict";
 
 (() => {
-  const DATA = "data/";
+  const DATA = "/cyberlab/data/";
   const PREFIX = "cyber-eval-demo.";
   const APP_KEYS = ["cyber-eval-lab.mission"]; // what the page itself remembers
   const PASSWORD_STEP_MS = 350;
