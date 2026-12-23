@@ -10,6 +10,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <!-- Load Tailwind CSS via CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load jsPDF via CDN for client-side PDF generation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -22,6 +24,17 @@
       },
     };
   </script>
+  <!-- Print Fallback Stylesheet if jsPDF CDN is unavailable -->
+  <style>
+    @media print {
+      body { background: #ffffff !important; color: #0f172a !important; }
+      aside, header, #toast, #sidebarBackdrop, button { display: none !important; }
+      .lg\:pl-72 { padding-left: 0 !important; }
+      .bg-slate-900, .bg-slate-950 { background: #ffffff !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
+      .text-white, .text-slate-100, .text-slate-200, .text-slate-300 { color: #0f172a !important; }
+      .text-slate-400, .text-slate-500 { color: #475569 !important; }
+    }
+  </style>
 </head>
 <body class="bg-slate-950 text-slate-100 font-sans antialiased selection:bg-cyan-500/30 selection:text-cyan-200 overflow-x-hidden">
 
@@ -37,7 +50,6 @@
       <div class="h-16 px-6 flex items-center justify-between border-b border-slate-800 shrink-0">
         <div class="flex items-center gap-3">
           <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
-            <!-- Shield Icon -->
             <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 4v5c0 5-3.5 9-7 9s-7-4-7-9V7l7-4z" />
               <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4" />
@@ -73,7 +85,7 @@
             </svg>
             <span>Incident Scenarios</span>
           </span>
-          <span class="px-2 py-0.5 text-xs font-semibold rounded-full bg-slate-800 text-slate-300">5</span>
+          <span class="px-2 py-0.5 text-xs font-semibold rounded-full bg-slate-800 text-slate-300">6</span>
         </button>
 
         <button onclick="switchSection('runbook')" data-nav="runbook" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors text-left">
@@ -104,13 +116,13 @@
       <div class="p-4 border-t border-slate-800 bg-slate-900/60">
         <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
           <div class="flex items-center justify-between text-xs mb-1">
-            <span class="text-slate-400 font-medium">Framework Alignment</span>
+            <span class="text-slate-400 font-medium">State Persistence</span>
             <span class="inline-flex items-center gap-1.5 text-emerald-400 font-semibold">
               <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-              Active
+              Auto-Saved
             </span>
           </div>
-          <p class="text-[11px] text-slate-500">MITRE ATLAS High-Level Tactics & SOC Playbooks</p>
+          <p class="text-[11px] text-slate-500">MITRE ATLAS Playbooks & Export Engine</p>
         </div>
       </div>
     </aside>
@@ -119,7 +131,7 @@
     <div class="flex-1 lg:pl-72 flex flex-col min-w-0">
 
       <!-- Top Header Bar -->
-      <header class="sticky top-0 z-20 h-16 bg-slate-950/90 backdrop-blur-md border-b border-slate-800 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+      <header class="sticky top-0 z-20 min-h-16 py-2.5 bg-slate-950/90 backdrop-blur-md border-b border-slate-800 px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3 min-w-0">
           <button onclick="toggleSidebar(true)" class="lg:hidden p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800" aria-label="Open navigation">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -132,15 +144,21 @@
           </div>
         </div>
 
-        <div class="flex items-center gap-2 sm:gap-3 shrink-0">
-          <button onclick="switchSection('scenarios')" class="hidden sm:inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200 transition-colors">
-            <span>Browse Scenarios</span>
-          </button>
-          <button onclick="switchSection('runbook')" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold shadow-lg shadow-cyan-500/20 transition-colors">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+        <!-- Global Full-Package Export Controls -->
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="exportFullPackageMD()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200 transition-colors" title="Export Triage, Master Runbook, and all Scenarios as Markdown">
+            <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
             </svg>
-            <span>Start Runbook</span>
+            <span class="hidden sm:inline">Export Full IR (.md)</span>
+            <span class="sm:hidden">Full .MD</span>
+          </button>
+          <button onclick="exportFullPackagePDF()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold shadow-lg shadow-cyan-500/20 transition-colors" title="Export Triage, Master Runbook, and all Scenarios as PDF">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+            </svg>
+            <span class="hidden sm:inline">Export Full IR (.pdf)</span>
+            <span class="sm:hidden">Full .PDF</span>
           </button>
         </div>
       </header>
@@ -156,46 +174,46 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
             <div class="p-5 rounded-2xl bg-slate-900 border border-slate-800 shadow-sm">
               <div class="flex items-center justify-between mb-3">
-                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Playbook Scenarios</span>
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Scenarios</span>
                 <span class="p-2 rounded-xl bg-cyan-500/10 text-cyan-400">
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                 </span>
               </div>
-              <div class="text-3xl font-bold text-white">5</div>
-              <p class="text-xs text-slate-400 mt-1">Mapped to MITRE ATLAS tactics</p>
+              <div class="text-3xl font-bold text-white">6</div>
+              <p class="text-xs text-slate-400 mt-1">Mapped to MITRE ATLAS techniques</p>
             </div>
 
             <div class="p-5 rounded-2xl bg-slate-900 border border-slate-800 shadow-sm">
               <div class="flex items-center justify-between mb-3">
-                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Critical Severity</span>
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Critical / High Severity</span>
                 <span class="p-2 rounded-xl bg-rose-500/10 text-rose-400">
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
                 </span>
               </div>
-              <div class="text-3xl font-bold text-rose-400">2</div>
-              <p class="text-xs text-slate-400 mt-1">Target containment SLA &le; 15m</p>
+              <div class="text-3xl font-bold text-rose-400">5</div>
+              <p class="text-xs text-slate-400 mt-1">3 Critical (SEV-1) · 2 High (SEV-2)</p>
             </div>
 
             <div class="p-5 rounded-2xl bg-slate-900 border border-slate-800 shadow-sm">
               <div class="flex items-center justify-between mb-3">
-                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Covered ATLAS Tactics</span>
-                <span class="p-2 rounded-xl bg-indigo-500/10 text-indigo-400">
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
-                </span>
-              </div>
-              <div class="text-3xl font-bold text-indigo-400">4</div>
-              <p class="text-xs text-slate-400 mt-1">Initial Access, Execution, Exfiltration, Impact</p>
-            </div>
-
-            <div class="p-5 rounded-2xl bg-slate-900 border border-slate-800 shadow-sm">
-              <div class="flex items-center justify-between mb-3">
-                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Runbook Progress</span>
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Master Runbook %</span>
                 <span class="p-2 rounded-xl bg-emerald-500/10 text-emerald-400">
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                 </span>
               </div>
               <div id="dashRunbookPercent" class="text-3xl font-bold text-emerald-400">0%</div>
-              <p class="text-xs text-slate-400 mt-1">Master IR checklist completion</p>
+              <p class="text-xs text-slate-400 mt-1">Live-synced 5-phase IR checklist</p>
+            </div>
+
+            <div class="p-5 rounded-2xl bg-slate-900 border border-slate-800 shadow-sm">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">15-Min Triage Progress</span>
+                <span class="p-2 rounded-xl bg-indigo-500/10 text-indigo-400">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                </span>
+              </div>
+              <div id="dashTriagePercent" class="text-3xl font-bold text-indigo-400">0%</div>
+              <p id="dashTriageSub" class="text-xs text-slate-400 mt-1">0 of 5 stabilization steps done</p>
             </div>
           </div>
 
@@ -205,71 +223,85 @@
             <div class="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-4">
               <div class="flex items-center justify-between">
                 <h2 class="text-sm font-bold text-white">Severity Breakdown</h2>
-                <span class="text-xs text-slate-400">By Scenario Count</span>
+                <span class="text-xs text-slate-400">6 Active Playbooks</span>
               </div>
               <div class="space-y-4">
                 <div>
                   <div class="flex justify-between text-xs font-medium mb-1.5">
                     <span class="text-rose-400">Critical (SEV-1)</span>
-                    <span class="text-slate-300">2 Scenarios (40%)</span>
+                    <span class="text-slate-300">3 Scenarios (50%)</span>
                   </div>
                   <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
-                    <div class="h-full rounded-full bg-rose-500 w-[40%]"></div>
+                    <div class="h-full rounded-full bg-rose-500 w-[50%]"></div>
                   </div>
                 </div>
                 <div>
                   <div class="flex justify-between text-xs font-medium mb-1.5">
                     <span class="text-amber-400">High (SEV-2)</span>
-                    <span class="text-slate-300">2 Scenarios (40%)</span>
+                    <span class="text-slate-300">2 Scenarios (33%)</span>
                   </div>
                   <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
-                    <div class="h-full rounded-full bg-amber-500 w-[40%]"></div>
+                    <div class="h-full rounded-full bg-amber-500 w-[33%]"></div>
                   </div>
                 </div>
                 <div>
                   <div class="flex justify-between text-xs font-medium mb-1.5">
                     <span class="text-sky-400">Medium (SEV-3)</span>
-                    <span class="text-slate-300">1 Scenario (20%)</span>
+                    <span class="text-slate-300">1 Scenario (17%)</span>
                   </div>
                   <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
-                    <div class="h-full rounded-full bg-sky-500 w-[20%]"></div>
+                    <div class="h-full rounded-full bg-sky-500 w-[17%]"></div>
                   </div>
                 </div>
               </div>
             </div>
 
-            <!-- High-Level MITRE ATLAS Tactic Distribution -->
+            <!-- MITRE ATLAS Tactic Distribution -->
             <div class="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-4">
               <div class="flex items-center justify-between">
                 <h2 class="text-sm font-bold text-white">MITRE ATLAS Tactic Distribution</h2>
-                <span class="text-xs text-slate-400">High-Level Parent Tactics</span>
+                <span class="text-xs text-slate-400">Mapped Techniques</span>
               </div>
-              <div class="grid grid-cols-2 gap-3">
-                <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
                   <div>
-                    <div class="text-xs font-semibold text-indigo-300">Impact</div>
-                    <div class="text-[11px] text-slate-500">Availability & Integrity</div>
+                    <div class="text-xs font-semibold text-rose-300">Exfiltration</div>
+                    <div class="text-[11px] text-slate-500">Model & PII</div>
                   </div>
                   <span class="text-lg font-bold text-white">3</span>
                 </div>
-                <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
-                  <div>
-                    <div class="text-xs font-semibold text-cyan-300">Initial Access</div>
-                    <div class="text-[11px] text-slate-500">RAG & Data Entry</div>
-                  </div>
-                  <span class="text-lg font-bold text-white">2</span>
-                </div>
-                <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
+                <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
                   <div>
                     <div class="text-xs font-semibold text-amber-300">Execution</div>
-                    <div class="text-[11px] text-slate-500">Prompt & Tool Control</div>
+                    <div class="text-[11px] text-slate-500">Prompt / Agent</div>
                   </div>
                   <span class="text-lg font-bold text-white">2</span>
                 </div>
-                <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
+                <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
                   <div>
-                    <div class="text-xs font-semibold text-rose-300">Exfiltration</div>
-                    <div class="text-[11px] text-slate-500">Sensitive Data Leakage</div>
+                    <div class="text-xs font-semibold text-cyan-300">Persistence</div>
+                    <div class="text-[11px] text-slate-500">Poisoning</div>
+                  </div>
+                  <span class="text-lg font-bold text-white">1</span>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
+                  <div>
+                    <div class="text-xs font-semibold text-indigo-300">Priv. Escalation</div>
+                    <div class="text-[11px] text-slate-500">Agent Tools</div>
+                  </div>
+                  <span class="text-lg font-bold text-white">1</span>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
+                  <div>
+                    <div class="text-xs font-semibold text-sky-300">ML Attack Staging</div>
+                    <div class="text-[11px] text-slate-500">Evasion</div>
+                  </div>
+                  <span class="text-lg font-bold text-white">1</span>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
+                  <div>
+                    <div class="text-xs font-semibold text-emerald-300">Impact</div>
+                    <div class="text-[11px] text-slate-500">Integrity</div>
                   </div>
                   <span class="text-lg font-bold text-white">2</span>
                 </div>
@@ -277,16 +309,18 @@
             </div>
           </div>
 
-          <!-- Quick-Action Incident Triage Checklist -->
+          <!-- Quick-Action 15-Minute Triage Checklist -->
           <div class="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
               <div>
-                <h2 class="text-sm font-bold text-white">Quick-Action Incident Triage Checklist (First 15 Minutes)</h2>
+                <h2 class="text-sm font-bold text-white">15-Minute Incident Triage Checklist</h2>
                 <p class="text-xs text-slate-400">Execute these immediate stabilization steps upon receiving an AI security alert.</p>
               </div>
-              <div class="flex items-center gap-3">
-                <span id="triageProgressText" class="text-xs font-semibold text-cyan-400">0 / 5 Completed</span>
-                <button onclick="resetTriageChecklist()" class="text-xs text-slate-400 hover:text-white underline">Reset</button>
+              <div class="flex flex-wrap items-center gap-2">
+                <span id="triageProgressText" class="text-xs font-semibold text-cyan-400 mr-1">0 / 5 Completed</span>
+                <button onclick="exportTriageMD()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition-colors">Export Triage (.md)</button>
+                <button onclick="exportTriagePDF()" class="px-3 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-xs font-semibold text-cyan-300 transition-colors">Export Triage (.pdf)</button>
+                <button onclick="resetTriageChecklist()" class="px-2.5 py-1.5 rounded-lg text-xs text-slate-400 hover:text-white hover:bg-slate-800 transition-colors">Reset</button>
               </div>
             </div>
             <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
@@ -308,7 +342,7 @@
               <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z" />
               </svg>
-              <input id="scenarioSearch" type="text" placeholder="Search by ID, incident title, or affected component..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500" oninput="renderScenariosTable()" />
+              <input id="scenarioSearch" type="text" placeholder="Search by ATLAS ID, scenario title, or component..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500" oninput="renderScenariosTable()" />
             </div>
 
             <div class="flex flex-wrap sm:flex-nowrap gap-3">
@@ -321,9 +355,11 @@
 
               <select id="tacticFilter" onchange="renderScenariosTable()" class="px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-slate-200 focus:outline-none focus:border-cyan-500">
                 <option value="ALL">All ATLAS Tactics</option>
-                <option value="Initial Access">Initial Access</option>
                 <option value="Execution">Execution</option>
                 <option value="Exfiltration">Exfiltration</option>
+                <option value="Persistence">Persistence</option>
+                <option value="Privilege Escalation">Privilege Escalation</option>
+                <option value="ML Attack Staging">ML Attack Staging</option>
                 <option value="Impact">Impact</option>
               </select>
             </div>
@@ -335,12 +371,12 @@
               <table class="w-full text-left border-collapse">
                 <thead>
                   <tr class="border-b border-slate-800 bg-slate-950/60 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                    <th class="py-3.5 px-4">Scenario ID</th>
-                    <th class="py-3.5 px-4">Incident Title</th>
+                    <th class="py-3.5 px-4">ATLAS ID</th>
+                    <th class="py-3.5 px-4">Incident Scenario</th>
                     <th class="py-3.5 px-4">Affected Component</th>
-                    <th class="py-3.5 px-4">High-Level ATLAS Tactics</th>
+                    <th class="py-3.5 px-4">ATLAS Tactics</th>
                     <th class="py-3.5 px-4">Severity</th>
-                    <th class="py-3.5 px-4">Target SLA</th>
+                    <th class="py-3.5 px-4">Progress</th>
                     <th class="py-3.5 px-4 text-right">Action</th>
                   </tr>
                 </thead>
@@ -359,16 +395,18 @@
              SECTION 3: MASTER RUNBOOK & PLAN OF ACTION
         ========================================================== -->
         <section id="section-runbook" class="page-section hidden space-y-6">
-          <!-- Overall Progress Card -->
-          <div class="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <!-- Overall Progress & Export Bar -->
+          <div class="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-4">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div>
-                <h2 class="text-base font-bold text-white">Master AI Incident Response Workflow</h2>
-                <p class="text-xs text-slate-400">Standardized 5-phase operational runbook for AI/ML & LLM security incidents.</p>
+                <h2 class="text-base font-bold text-white">Master AI Incident Response Runbook</h2>
+                <p class="text-xs text-slate-400">Standardized 5-phase operational checklist for AI/ML & LLM security incidents.</p>
               </div>
-              <div class="flex items-center gap-3">
-                <span id="runbookProgressText" class="text-xs font-bold text-cyan-400">0 / 15 Steps Completed (0%)</span>
-                <button onclick="resetMasterRunbook()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 transition-colors">Reset All</button>
+              <div class="flex flex-wrap items-center gap-2">
+                <span id="runbookProgressText" class="text-xs font-bold text-cyan-400 mr-1">0 / 15 Steps (0%)</span>
+                <button onclick="exportMasterRunbookMD()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition-colors">Export Runbook (.md)</button>
+                <button onclick="exportMasterRunbookPDF()" class="px-3 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-xs font-semibold text-cyan-300 transition-colors">Export Runbook (.pdf)</button>
+                <button onclick="resetMasterRunbook()" class="px-3 py-1.5 rounded-lg bg-slate-800/60 hover:bg-rose-500/20 hover:text-rose-300 text-xs font-medium text-slate-400 transition-colors">Reset Checklist</button>
               </div>
             </div>
             <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
@@ -392,29 +430,29 @@
               <div class="flex items-center gap-2.5">
                 <span class="w-8 h-8 rounded-xl bg-indigo-500/15 text-indigo-400 flex items-center justify-center font-bold text-sm">F</span>
                 <div>
-                  <h2 class="text-base font-bold text-white">AI Forensics & Telemetry Preservation</h2>
+                  <h2 class="text-base font-bold text-white">AI Forensics & Evidence Preservation</h2>
                   <p class="text-xs text-slate-400">Capture volatile inference context before rotation or containment wipes state.</p>
                 </div>
               </div>
 
               <div class="p-5 rounded-2xl bg-slate-900 border border-slate-800 space-y-2">
-                <h3 class="text-sm font-semibold text-cyan-300">1. Prompt, Response & System-Prompt Snapshotting</h3>
-                <p class="text-xs text-slate-300 leading-relaxed">Export immutable JSON logs of the full conversation window, including system instructions, user inputs, tool-call arguments, and raw model completions with UTC timestamps and request correlation IDs.</p>
+                <h3 class="text-sm font-semibold text-cyan-300">1. Inference Logs & Prompt/Guardrail Telemetry</h3>
+                <p class="text-xs text-slate-300 leading-relaxed">Export immutable JSON logs of the full conversation window, system instructions, user inputs, tool-call arguments, safety classifier scores, and raw model completions with UTC timestamps.</p>
               </div>
 
               <div class="p-5 rounded-2xl bg-slate-900 border border-slate-800 space-y-2">
-                <h3 class="text-sm font-semibold text-cyan-300">2. RAG & Vector Store Point-in-Time Capture</h3>
-                <p class="text-xs text-slate-300 leading-relaxed">Snapshot the exact retrieved document chunks, similarity scores, document ingestion metadata, and uploader identities. Compute SHA-256 hashes of suspect source files to preserve chain of custody.</p>
+                <h3 class="text-sm font-semibold text-cyan-300">2. RAG & Vector Store Snapshots</h3>
+                <p class="text-xs text-slate-300 leading-relaxed">Snapshot retrieved document chunks, similarity scores, embedding vectors, ingestion timestamps, and uploader identities. Compute SHA-256 hashes of suspect source files for chain of custody.</p>
               </div>
 
               <div class="p-5 rounded-2xl bg-slate-900 border border-slate-800 space-y-2">
-                <h3 class="text-sm font-semibold text-cyan-300">3. Agent Identity, Token & Tool Telemetry</h3>
-                <p class="text-xs text-slate-300 leading-relaxed">Correlate AI gateway logs with IAM audit trails, API gateway access logs, and downstream database or SaaS audit logs to determine which external actions were executed under delegated credentials.</p>
+                <h3 class="text-sm font-semibold text-cyan-300">3. Model Weights & SHA-256 Provenance</h3>
+                <p class="text-xs text-slate-300 leading-relaxed">Verify cryptographic checksums of production model checkpoints, LoRA adapters, and tokenizer configs against your signed ML artifact registry to detect tampering or unauthorized fine-tuning.</p>
               </div>
 
               <div class="p-5 rounded-2xl bg-slate-900 border border-slate-800 space-y-2">
-                <h3 class="text-sm font-semibold text-cyan-300">4. Model & Guardrail Configuration Metadata</h3>
-                <p class="text-xs text-slate-300 leading-relaxed">Record exact model version/checkpoint ID, decoding parameters (temperature, top-p), active safety classifier versions, and guardrail policy hashes active during the incident window.</p>
+                <h3 class="text-sm font-semibold text-cyan-300">4. GPU / Container Volatile State & API Telemetry</h3>
+                <p class="text-xs text-slate-300 leading-relaxed">Capture container runtime metadata, GPU memory utilization spikes, API gateway rate-limit logs, and IAM audit trails for delegated agent service principals.</p>
               </div>
             </div>
 
@@ -423,29 +461,29 @@
               <div class="flex items-center gap-2.5">
                 <span class="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center font-bold text-sm">R</span>
                 <div>
-                  <h2 class="text-base font-bold text-white">Containment, Restore & Validation</h2>
-                  <p class="text-xs text-slate-400">Safely return AI services to production with hardened guardrails.</p>
+                  <h2 class="text-base font-bold text-white">Safe Restoration & Validation Protocols</h2>
+                  <p class="text-xs text-slate-400">Return AI services to production with hardened guardrails and clean artifacts.</p>
                 </div>
               </div>
 
               <div class="p-5 rounded-2xl bg-slate-900 border border-slate-800 space-y-2">
-                <h3 class="text-sm font-semibold text-emerald-300">1. Agent Permission Revocation & Least Privilege</h3>
-                <p class="text-xs text-slate-300 leading-relaxed">Immediately revoke compromised OAuth tokens, API keys, and service principals. Re-issue strictly scoped, read-only or human-in-the-loop (HITL) gated permissions before re-enabling tool calls.</p>
+                <h3 class="text-sm font-semibold text-emerald-300">1. Clean-Room Artifact & Index Rebuild</h3>
+                <p class="text-xs text-slate-300 leading-relaxed">Purge tainted documents from vector indices and rebuild embeddings from verified, signed source repositories. Roll back compromised weights or prompts to the last known-good golden checkpoint.</p>
               </div>
 
               <div class="p-5 rounded-2xl bg-slate-900 border border-slate-800 space-y-2">
-                <h3 class="text-sm font-semibold text-emerald-300">2. Clean Index Rebuild & Model Rollback</h3>
-                <p class="text-xs text-slate-300 leading-relaxed">Purge tainted documents from vector indices and rebuild embeddings from verified, signed source repositories. If fine-tuned weights or prompts were altered, roll back to the last known-good artifact.</p>
+                <h3 class="text-sm font-semibold text-emerald-300">2. Credential Rotation & Least-Privilege Scoping</h3>
+                <p class="text-xs text-slate-300 leading-relaxed">Revoke compromised OAuth tokens, API keys, and agent service principals. Re-issue strictly scoped permissions with mandatory human-in-the-loop (HITL) gates for high-risk tool actions.</p>
               </div>
 
               <div class="p-5 rounded-2xl bg-slate-900 border border-slate-800 space-y-2">
-                <h3 class="text-sm font-semibold text-emerald-300">3. Adversarial Regression & Eval Re-Testing</h3>
-                <p class="text-xs text-slate-300 leading-relaxed">Run automated safety and red-team evaluation suites in staging—including the specific failure mode observed during the incident—to verify guardrails and input/output filters block recurrence.</p>
+                <h3 class="text-sm font-semibold text-emerald-300">3. Adversarial Regression & Red-Team Testing</h3>
+                <p class="text-xs text-slate-300 leading-relaxed">Execute automated red-team and safety evaluation suites in staging—replaying the exact exploit vector—to confirm updated input/output guardrails neutralize the threat.</p>
               </div>
 
               <div class="p-5 rounded-2xl bg-slate-900 border border-slate-800 space-y-2">
-                <h3 class="text-sm font-semibold text-emerald-300">4. Staged Canary Rollout & Enhanced Monitoring</h3>
-                <p class="text-xs text-slate-300 leading-relaxed">Restore traffic incrementally (5% &rarr; 25% &rarr; 100%) with heightened SIEM alerting on anomalous token spikes, guardrail trigger rates, and unexpected tool invocations for 72 hours.</p>
+                <h3 class="text-sm font-semibold text-emerald-300">4. Staged Canary Deployment & 72h Monitoring</h3>
+                <p class="text-xs text-slate-300 leading-relaxed">Restore production traffic incrementally (5% &rarr; 25% &rarr; 100%) with heightened SIEM alerting on anomalous token volumes, guardrail triggers, and unexpected tool invocations.</p>
               </div>
             </div>
           </div>
@@ -455,91 +493,138 @@
              SECTION 5: HELP & REFERENCE
         ========================================================== -->
         <section id="section-help" class="page-section hidden space-y-6">
-          <!-- Severity Scale -->
+          <!-- SEV-1 to SEV-4 Severity Matrix Table -->
           <div class="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-4">
-            <h2 class="text-base font-bold text-white">AI Incident Severity Scale (SEV-1 to SEV-4)</h2>
-            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-              <div class="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 space-y-1.5">
-                <div class="text-xs font-bold text-rose-400">SEV-1 · Critical</div>
-                <p class="text-xs text-slate-300">Active data exfiltration, unauthorized agent execution, or widespread safety bypass. Immediate war room; SLA &le; 15m.</p>
+            <h2 class="text-base font-bold text-white">AI Incident Severity Matrix (SEV-1 to SEV-4)</h2>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="border-b border-slate-800 text-slate-400 uppercase tracking-wider">
+                    <th class="py-3 px-3">Level</th>
+                    <th class="py-3 px-3">Classification</th>
+                    <th class="py-3 px-3">AI Security Criteria</th>
+                    <th class="py-3 px-3">Containment SLA</th>
+                    <th class="py-3 px-3">Escalation</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800/70 text-slate-300">
+                  <tr>
+                    <td class="py-3 px-3 font-bold text-rose-400">SEV-1</td>
+                    <td class="py-3 px-3 font-semibold text-white">Critical</td>
+                    <td class="py-3 px-3">Active PII/data exfiltration, autonomous agent privilege escalation, or confirmed training backdoor.</td>
+                    <td class="py-3 px-3 font-mono text-rose-300">&le; 15 mins</td>
+                    <td class="py-3 px-3">Immediate War Room + CISO / Legal</td>
+                  </tr>
+                  <tr>
+                    <td class="py-3 px-3 font-bold text-amber-400">SEV-2</td>
+                    <td class="py-3 px-3 font-semibold text-white">High</td>
+                    <td class="py-3 px-3">Model extraction probing, membership inference leakage, or widespread RAG integrity degradation.</td>
+                    <td class="py-3 px-3 font-mono text-amber-300">&le; 30 mins</td>
+                    <td class="py-3 px-3">SOC Lead + ML Platform On-Call</td>
+                  </tr>
+                  <tr>
+                    <td class="py-3 px-3 font-bold text-sky-400">SEV-3</td>
+                    <td class="py-3 px-3 font-semibold text-white">Medium</td>
+                    <td class="py-3 px-3">Localized adversarial evasion, scoped misconfiguration, or contained policy violation.</td>
+                    <td class="py-3 px-3 font-mono text-sky-300">&le; 2 hours</td>
+                    <td class="py-3 px-3">AI SecOps Analyst + Model Owner</td>
+                  </tr>
+                  <tr>
+                    <td class="py-3 px-3 font-bold text-slate-400">SEV-4</td>
+                    <td class="py-3 px-3 font-semibold text-white">Low</td>
+                    <td class="py-3 px-3">Blocked prompt probing, benign guardrail false positives, or routine hygiene findings.</td>
+                    <td class="py-3 px-3 font-mono text-slate-400">24 hours</td>
+                    <td class="py-3 px-3">Standard Jira / SIEM Ticket</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- MITRE ATLAS Tactic Quick Reference -->
+          <div class="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
+            <h2 class="text-base font-bold text-white">MITRE ATLAS Tactic Quick Reference</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+              <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800">
+                <div class="font-bold text-amber-300 mb-1">Execution (AML.TA0005)</div>
+                <p class="text-slate-400">Adversary runs malicious instructions or prompts inside the AI runtime or agent loop.</p>
               </div>
-              <div class="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-1.5">
-                <div class="text-xs font-bold text-amber-400">SEV-2 · High</div>
-                <p class="text-xs text-slate-300">Confirmed RAG poisoning, API resource exhaustion, or degraded production AI availability. SLA &le; 30m.</p>
+              <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800">
+                <div class="font-bold text-cyan-300 mb-1">Persistence (AML.TA0006)</div>
+                <p class="text-slate-400">Maintaining foothold via poisoned training data, backdoored weights, or tainted RAG corpora.</p>
               </div>
-              <div class="p-4 rounded-xl bg-sky-500/10 border border-sky-500/30 space-y-1.5">
-                <div class="text-xs font-bold text-sky-400">SEV-3 · Medium</div>
-                <p class="text-xs text-slate-300">Scoped misconfiguration, limited cross-session bleed, or contained policy violation. SLA &le; 2h.</p>
+              <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800">
+                <div class="font-bold text-indigo-300 mb-1">Privilege Escalation (AML.TA0012)</div>
+                <p class="text-slate-400">Abusing AI agent tool bindings or delegated IAM tokens to gain higher-level access.</p>
               </div>
-              <div class="p-4 rounded-xl bg-slate-800/80 border border-slate-700 space-y-1.5">
-                <div class="text-xs font-bold text-slate-300">SEV-4 · Low</div>
-                <p class="text-xs text-slate-400">Blocked probing attempts, benign guardrail false positives, or hygiene findings. Standard ticket SLA.</p>
+              <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800">
+                <div class="font-bold text-sky-300 mb-1">ML Attack Staging (AML.TA0001)</div>
+                <p class="text-slate-400">Crafting adversarial inputs or perturbations to evade classifiers or safety filters.</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800">
+                <div class="font-bold text-rose-300 mb-1">Exfiltration (AML.TA0010)</div>
+                <p class="text-slate-400">Stealing proprietary model weights, training PII, or sensitive RAG context via queries.</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800">
+                <div class="font-bold text-emerald-300 mb-1">Impact (AML.TA0011)</div>
+                <p class="text-slate-400">Degrading model integrity, availability, or trustworthiness in production workflows.</p>
               </div>
             </div>
           </div>
 
-          <!-- Roles & Glossary -->
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div class="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
-              <h2 class="text-base font-bold text-white">Roles & Responsibilities</h2>
-              <ul class="space-y-2.5 text-xs text-slate-300">
-                <li><strong class="text-white">Incident Commander (IC):</strong> Owns response coordination, severity classification, and executive updates.</li>
-                <li><strong class="text-white">SOC / AI Security Analyst:</strong> Leads triage, log correlation, ATLAS tactic mapping, and containment execution.</li>
-                <li><strong class="text-white">ML / Platform Engineer:</strong> Executes model rollbacks, vector store rebuilds, and guardrail deployments.</li>
-                <li><strong class="text-white">AI Governance & Legal:</strong> Assesses regulatory notification obligations, privacy impact, and compliance sign-off.</li>
-              </ul>
-            </div>
-
-            <div class="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
-              <h2 class="text-base font-bold text-white">Quick Glossary & Usage Guide</h2>
-              <ul class="space-y-2.5 text-xs text-slate-300">
-                <li><strong class="text-cyan-300">MITRE ATLAS:</strong> Adversarial Threat Landscape for Artificial-Intelligence Systems—a knowledge base of adversary tactics against AI.</li>
-                <li><strong class="text-cyan-300">RAG (Retrieval-Augmented Generation):</strong> Architecture that injects external knowledge base chunks into model prompts at inference time.</li>
-                <li><strong class="text-cyan-300">How to Use This Hub:</strong> Start on the <em>Dashboard</em> for triage, open <em>Incident Scenarios</em> for threat-specific playbooks, and track end-to-end progress in the <em>Master Runbook</em>.</li>
-              </ul>
-            </div>
-          </div>
-
-          <!-- Copy-to-Clipboard Escalation Templates -->
+          <!-- Copy-to-Clipboard Escalation & Comms Templates -->
           <div class="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <h2 class="text-base font-bold text-white">Quick Incident Escalation Templates</h2>
-                <p class="text-xs text-slate-400">Copy pre-formatted briefs for Slack/Teams war rooms or executive notifications.</p>
-              </div>
+            <div>
+              <h2 class="text-base font-bold text-white">Escalation & Communications Templates</h2>
+              <p class="text-xs text-slate-400">One-click copyable briefs for Slack war rooms, executive updates, and legal notifications.</p>
             </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <!-- Template 1 -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              <!-- Template 1: War-Room Slack Alert -->
               <div class="p-4 rounded-xl bg-slate-950 border border-slate-800 flex flex-col justify-between gap-3">
                 <div>
                   <div class="flex items-center justify-between mb-2">
-                    <span class="text-xs font-bold text-rose-400">SEV-1 / SEV-2 War Room Escalation</span>
-                    <button onclick="copyTemplate('templateWarRoom')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-cyan-500 hover:text-slate-950 text-xs font-semibold text-slate-200 transition-colors">Copy Template</button>
+                    <span class="text-xs font-bold text-rose-400">War-Room Slack Alert</span>
+                    <button onclick="copyTemplate('templateWarRoom')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-cyan-500 hover:text-slate-950 text-[11px] font-semibold text-slate-200 transition-colors">Copy</button>
                   </div>
-                  <pre id="templateWarRoom" class="text-[11px] text-slate-300 whitespace-pre-wrap font-mono leading-relaxed">[AI SECURITY INCIDENT - SEV-1/2]
-Incident ID: ATLAS-IR-XXX
-Affected AI System: [Model / Agent / RAG Pipeline]
-High-Level ATLAS Tactics: [e.g., Execution, Exfiltration]
-Current Status: Containment in progress
-Immediate Actions Taken: [Tool revocation / Endpoint throttled / Logs preserved]
-Incident Commander: @[Name] | War Room: [Link]</pre>
+                  <pre id="templateWarRoom" class="text-[11px] text-slate-300 whitespace-pre-wrap font-mono leading-relaxed">:rotating_light: [AI INCIDENT - SEV-1/2]
+ATLAS Technique: [e.g., AML.T0051.001]
+Affected System: [RAG / Agent / Model API]
+Status: Active Containment
+Immediate Actions: [Token revoked / Endpoint throttled / Logs snapshotted]
+IC: @[Name] | War Room: [Bridge Link]</pre>
                 </div>
               </div>
 
-              <!-- Template 2 -->
+              <!-- Template 2: Executive Situation Report -->
               <div class="p-4 rounded-xl bg-slate-950 border border-slate-800 flex flex-col justify-between gap-3">
                 <div>
                   <div class="flex items-center justify-between mb-2">
-                    <span class="text-xs font-bold text-emerald-400">Post-Containment Executive Update</span>
-                    <button onclick="copyTemplate('templateExec')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-cyan-500 hover:text-slate-950 text-xs font-semibold text-slate-200 transition-colors">Copy Template</button>
+                    <span class="text-xs font-bold text-emerald-400">Executive Situation Report</span>
+                    <button onclick="copyTemplate('templateExec')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-cyan-500 hover:text-slate-950 text-[11px] font-semibold text-slate-200 transition-colors">Copy</button>
                   </div>
-                  <pre id="templateExec" class="text-[11px] text-slate-300 whitespace-pre-wrap font-mono leading-relaxed">[AI INCIDENT STATUS UPDATE - CONTAINED]
-Incident ID: ATLAS-IR-XXX
-Summary: Threat contained with zero ongoing unauthorized access.
-Forensics: Prompt logs, RAG snapshots, and IAM trails preserved.
-Recovery Plan: Clean index rebuild + adversarial eval validation in staging.
-Next Update: [Timestamp UTC]</pre>
+                  <pre id="templateExec" class="text-[11px] text-slate-300 whitespace-pre-wrap font-mono leading-relaxed">[AI SECURITY SITREP - CONTAINED]
+Incident Ref: [ID / ATLAS Technique]
+Summary: Threat contained; zero ongoing unauthorized access.
+Forensics: Prompt logs, vector snapshots, and IAM trails preserved.
+Recovery: Golden checkpoint restore + red-team validation in staging.
+Next Update: [UTC Timestamp]</pre>
+                </div>
+              </div>
+
+              <!-- Template 3: Legal / Privacy Notification -->
+              <div class="p-4 rounded-xl bg-slate-950 border border-slate-800 flex flex-col justify-between gap-3">
+                <div>
+                  <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold text-amber-400">Legal / Privacy Notification</span>
+                    <button onclick="copyTemplate('templateLegal')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-cyan-500 hover:text-slate-950 text-[11px] font-semibold text-slate-200 transition-colors">Copy</button>
+                  </div>
+                  <pre id="templateLegal" class="text-[11px] text-slate-300 whitespace-pre-wrap font-mono leading-relaxed">[PRIVILEGED - AI DATA EXPOSURE NOTICE]
+Incident Ref: [ID] | Detected: [UTC Timestamp]
+Potential Data Impacted: [PII / Customer Prompts / RAG Docs]
+Containment Status: [Contained at UTC]
+Forensic Preservation: Chain-of-custody logs & hashes secured.
+Action Requested: Regulatory assessment & counsel review.</pre>
                 </div>
               </div>
             </div>
@@ -553,21 +638,21 @@ Next Update: [Timestamp UTC]</pre>
   <!-- =========================================================
        SCENARIO DETAIL POPUP MODAL
   ========================================================== -->
-  <div id="scenarioModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div id="scenarioModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <!-- Backdrop -->
     <div class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm" onclick="closeScenarioModal()"></div>
 
     <!-- Modal Panel -->
-    <div class="relative z-10 w-full max-w-3xl max-h-[90vh] bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+    <div class="relative z-10 w-full max-w-4xl max-h-[92vh] bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
       <!-- Modal Header -->
-      <div class="p-5 sm:p-6 border-b border-slate-800 flex items-start justify-between gap-4 bg-slate-950/60">
+      <div class="p-5 sm:p-6 border-b border-slate-800 flex items-start justify-between gap-4 bg-slate-950/60 shrink-0">
         <div class="space-y-1.5 min-w-0">
           <div class="flex flex-wrap items-center gap-2">
-            <span id="modalId" class="px-2.5 py-0.5 rounded-md bg-slate-800 text-cyan-300 font-mono text-xs font-semibold"></span>
+            <span id="modalAtlasId" class="px-2.5 py-0.5 rounded-md bg-slate-800 text-cyan-300 font-mono text-xs font-semibold"></span>
             <span id="modalSeverity" class="px-2.5 py-0.5 rounded-full text-xs font-bold"></span>
             <span id="modalSla" class="text-xs text-slate-400"></span>
           </div>
-          <h2 id="modalTitle" class="text-lg font-bold text-white leading-snug"></h2>
+          <h2 id="modalTitle" class="text-base sm:text-lg font-bold text-white leading-snug"></h2>
         </div>
         <button onclick="closeScenarioModal()" class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors shrink-0" aria-label="Close modal">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -577,7 +662,7 @@ Next Update: [Timestamp UTC]</pre>
       </div>
 
       <!-- Modal Tabs -->
-      <div class="px-5 sm:px-6 pt-3 border-b border-slate-800 flex gap-2 overflow-x-auto bg-slate-900 shrink-0">
+      <div class="px-5 sm:px-6 pt-2.5 border-b border-slate-800 flex gap-2 overflow-x-auto bg-slate-900 shrink-0">
         <button onclick="switchModalTab('overview')" data-tab="overview" class="modal-tab-btn px-3.5 py-2.5 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap">Overview & Impact</button>
         <button onclick="switchModalTab('plan')" data-tab="plan" class="modal-tab-btn px-3.5 py-2.5 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap">Plan of Action</button>
         <button onclick="switchModalTab('forensics')" data-tab="forensics" class="modal-tab-btn px-3.5 py-2.5 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap">Forensic Steps</button>
@@ -589,9 +674,22 @@ Next Update: [Timestamp UTC]</pre>
         <!-- Populated dynamically by JS -->
       </div>
 
-      <!-- Modal Footer -->
-      <div class="px-5 sm:px-6 py-3.5 border-t border-slate-800 bg-slate-950/60 flex items-center justify-between gap-3 shrink-0">
-        <span class="text-xs text-slate-400">Press <kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono text-[10px]">Esc</kbd> to close</span>
+      <!-- Modal Export Toolbar & Footer -->
+      <div class="px-5 sm:px-6 py-3.5 border-t border-slate-800 bg-slate-950/80 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="copyActiveScenarioMD()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition-colors">
+            <svg class="w-3.5 h-3.5 text-slate-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+            <span>Copy Markdown</span>
+          </button>
+          <button onclick="exportActiveScenarioMD()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-cyan-300 transition-colors">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            <span>Export .MD</span>
+          </button>
+          <button onclick="exportActiveScenarioPDF()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold shadow-md shadow-cyan-500/20 transition-colors">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+            <span>Export .PDF</span>
+          </button>
+        </div>
         <button onclick="closeScenarioModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white transition-colors">Close</button>
       </div>
     </div>
@@ -600,7 +698,7 @@ Next Update: [Timestamp UTC]</pre>
   <!-- Toast Notification -->
   <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 px-4 py-3 rounded-xl bg-slate-800 border border-cyan-500/40 text-xs font-semibold text-white shadow-xl">
     <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
-    <span id="toastMessage">Copied to clipboard</span>
+    <span id="toastMessage">Action completed</span>
   </div>
 
   <!-- =========================================================
@@ -610,8 +708,8 @@ Next Update: [Timestamp UTC]</pre>
     // ---------------------------------------------------------
     // 1. DATA DEFINITIONS
     // ---------------------------------------------------------
+    const STORAGE_KEY = 'atlas_ir_hub_state_v2';
 
-    // Quick-Action Triage Checklist Items (Dashboard)
     const triageItems = [
       "Confirm alert fidelity and identify affected AI endpoint, agent, or RAG index.",
       "Classify initial severity (SEV-1 to SEV-4) and page Incident Commander.",
@@ -620,165 +718,224 @@ Next Update: [Timestamp UTC]</pre>
       "Open incident ticket and record UTC timeline start for chain-of-custody."
     ];
 
-    // 5 Realistic AI Security Incident Scenarios (High-Level MITRE ATLAS Tactics)
+    // 6 Detailed MITRE ATLAS Incident Scenarios
     const scenarios = [
       {
-        id: "ATLAS-IR-001",
-        title: "Indirect Prompt Manipulation via External RAG Document",
+        id: "aml-t0051-001",
+        atlasId: "AML.T0051.001",
+        title: "Indirect Prompt Injection & Data Exfiltration via RAG",
         component: "Enterprise RAG Pipeline & LLM Gateway",
-        tactics: ["Initial Access", "Execution"],
-        severity: "Critical",
-        sla: "15 mins",
-        summary: "An untrusted external document ingested into the knowledge base contained hidden directives that altered model behavior during retrieval, causing the assistant to deviate from system instructions.",
-        impact: "High risk of unauthorized instruction execution, misleading user outputs, and downstream workflow manipulation across any session retrieving the tainted chunk.",
-        affectedAssets: ["Vector Database Index (Prod)", "Document Ingestion Pipeline", "Customer-Facing LLM Assistant"],
-        planOfAction: [
-          "Quarantine the suspect document ID from the production vector index immediately.",
-          "Temporarily tighten input/output guardrail thresholds on the LLM gateway.",
-          "Identify all user sessions that retrieved the tainted document within the exposure window.",
-          "Suspend automated external document ingestion until sanitization controls are verified.",
-          "Notify affected stakeholders and log incident details in the SOC case management system."
-        ],
-        forensics: [
-          "Export full prompt/response transcripts showing the retrieved context window and model output.",
-          "Snapshot the exact vector chunk, metadata, source URL, and SHA-256 hash of the ingested file.",
-          "Collect ingestion pipeline logs to determine how and when the document bypassed validation.",
-          "Record active system prompt hash, model version, and guardrail policy configuration."
-        ],
-        restore: [
-          "Permanently purge tainted embeddings and rebuild the affected index partition from verified sources.",
-          "Deploy stricter content sanitization and privilege-separation framing between system prompts and retrieved data.",
-          "Execute automated adversarial evaluation tests in staging to confirm manipulation resilience.",
-          "Re-enable ingestion with mandatory schema/content validation and monitor guardrail trigger rates for 72 hours."
-        ]
-      },
-      {
-        id: "ATLAS-IR-002",
-        title: "AI Agent Unauthorized Tool Invocation & Data Exposure",
-        component: "Autonomous AI Agent & Tool/API Connector",
         tactics: ["Execution", "Exfiltration"],
         severity: "Critical",
         sla: "15 mins",
-        summary: "An autonomous workflow agent invoked a privileged internal API outside its intended business logic, resulting in sensitive records being surfaced in an unauthorized output channel.",
-        impact: "Potential exposure of confidential customer or corporate data, unauthorized state changes in connected SaaS/database systems, and regulatory compliance impact.",
-        affectedAssets: ["AI Agent Orchestrator", "Connected CRM/Database APIs", "Service Principal / OAuth Credentials"],
+        attackVector: "Malicious instructions embedded in an external document or webpage ingested into the vector store, hijacking model context upon retrieval to exfiltrate session data via markdown links or tool calls.",
+        impact: "Unauthorized disclosure of confidential session context or internal documents, subversion of system guardrails, and potential downstream workflow manipulation.",
+        iocs: [
+          "Unexpected external markdown image/URL rendering attempts in LLM completions.",
+          "Anomalous instruction-like directives inside retrieved vector chunks.",
+          "Sudden spike in guardrail output-filter blocks for a specific document ID."
+        ],
         planOfAction: [
-          "Immediately revoke the AI agent's OAuth tokens, API keys, and delegated service permissions.",
-          "Switch the affected agent workflow to read-only or offline maintenance mode.",
-          "Audit downstream API and database logs to quantify exact records accessed or modified.",
-          "Escalate to Legal, Privacy, and AI Governance teams for potential data breach assessment.",
-          "Block unauthorized egress destinations at the network/API gateway layer."
+          "Quarantine the suspect document ID from the production vector database immediately.",
+          "Enable strict egress URL/markdown stripping on the LLM gateway output filter.",
+          "Identify all user sessions that retrieved the tainted chunk during the exposure window.",
+          "Pause automated external document ingestion pipelines until sanitization is verified.",
+          "Notify affected stakeholders and escalate to SOC Lead / Privacy Officer."
         ],
         forensics: [
-          "Preserve complete agent execution traces, including reasoning steps, tool-call parameters, and API responses.",
-          "Capture IAM identity scopes, role bindings, and token issuance logs active during the incident.",
-          "Correlate agent correlation IDs with downstream database/SaaS audit logs.",
-          "Snapshot the agent's prompt template, tool manifest, and version metadata."
+          "Export full prompt/completion transcripts including system prompt, retrieved chunks, and raw outputs.",
+          "Snapshot the exact vector DB record, embedding metadata, source URL, and SHA-256 file hash.",
+          "Collect ingestion pipeline logs to determine how the document bypassed content validation.",
+          "Record active model version, decoding parameters, and guardrail policy hashes."
+        ],
+        restore: [
+          "Permanently purge tainted embeddings and rebuild the affected index partition from verified sources.",
+          "Deploy strict privilege-separation framing between system instructions and untrusted RAG context.",
+          "Run automated indirect prompt injection red-team tests in staging to confirm mitigation.",
+          "Re-enable ingestion with mandatory content sanitization and monitor guardrail triggers for 72h."
+        ]
+      },
+      {
+        id: "aml-t0024-002",
+        atlasId: "AML.T0024.002",
+        title: "Model Extraction / Weight Theft via API Querying",
+        component: "Public Inference API & Model Gateway",
+        tactics: ["Exfiltration"],
+        severity: "High",
+        sla: "30 mins",
+        attackVector: "Systematic high-volume, synthetic boundary-probing queries sent to the inference API to harvest logits/probabilities and train a surrogate replica of the proprietary model.",
+        impact: "Loss of proprietary intellectual property (IP), erosion of competitive advantage, and increased risk of offline white-box adversarial attack development.",
+        iocs: [
+          "Sustained high-concurrency API calls with synthetic or out-of-distribution inputs.",
+          "Repeated requests targeting decision boundaries or requesting top-k logprobs.",
+          "Multiple newly registered API keys exhibiting identical query cadence from rotating IPs."
+        ],
+        planOfAction: [
+          "Revoke or throttle suspect API keys and block associated source IP ranges/ASNs.",
+          "Disable raw logprobs, confidence scores, or verbose token probability outputs on public endpoints.",
+          "Enforce strict per-tenant token-per-minute (TPM) and daily query quotas.",
+          "Inspect API billing and gateway logs to identify linked or shadow accounts.",
+          "Escalate to IP Legal and ML Platform Engineering."
+        ],
+        forensics: [
+          "Preserve API gateway access logs, client fingerprints, TLS/JA3 hashes, and API key metadata.",
+          "Sample and archive representative probing query payloads for extraction-pattern analysis.",
+          "Export rate-limit and WAF telemetry showing query distribution over time.",
+          "Document exposed model endpoint versions and output schema configurations."
+        ],
+        restore: [
+          "Deploy adaptive anomaly detection for out-of-distribution and boundary-probing query patterns.",
+          "Implement output perturbation or label-only responses for untrusted API tiers.",
+          "Embed cryptographic model watermarking or fingerprinting for IP provenance tracking.",
+          "Gradually lift emergency global throttles while monitoring per-tenant query entropy."
+        ]
+      },
+      {
+        id: "aml-t0020",
+        atlasId: "AML.T0020",
+        title: "Training Data Poisoning & Backdoor Trigger Injection",
+        component: "ML Training Pipeline & Dataset Lake",
+        tactics: ["Persistence", "Impact"],
+        severity: "Critical",
+        sla: "15 mins",
+        attackVector: "Adversary injects subtly manipulated samples containing a hidden trigger phrase or pattern into the fine-tuning dataset, causing targeted misbehavior only when the trigger appears.",
+        impact: "Persistent hidden backdoor in production weights, silent bypass of safety/fraud controls, and severe compromise of model trustworthiness.",
+        iocs: [
+          "Unexplained model misclassification or safety bypass triggered by specific rare tokens.",
+          "Unauthorized commits or unverified external datasets merged into the training lake.",
+          "Unexpected divergence in validation loss or activation clustering during fine-tuning."
+        ],
+        planOfAction: [
+          "Immediately roll back production traffic to the last verified clean golden model checkpoint.",
+          "Quarantine the suspect model artifact and halt all downstream fine-tuning/deployment jobs.",
+          "Revoke write permissions to the training dataset repository and ML artifact registry.",
+          "Audit recent dataset ingestion commits and CI/CD pipeline runs to locate the entry point.",
+          "Issue an internal advisory to dependent application teams."
+        ],
+        forensics: [
+          "Preserve the poisoned model weights, training dataset snapshot, and SHA-256 provenance manifests.",
+          "Collect MLOps pipeline audit logs, Git commit history, and contributor IAM identities.",
+          "Run spectral signature or activation-clustering analysis to isolate poisoned training samples.",
+          "Document all downstream models or LoRA adapters derived from the tainted checkpoint."
+        ],
+        restore: [
+          "Rebuild the training dataset exclusively from cryptographically signed, verified data sources.",
+          "Retrain or fine-tune the model in a clean-room environment from a verified base checkpoint.",
+          "Execute backdoor-detection and adversarial regression evaluations before staging promotion.",
+          "Enforce mandatory dual-approval data provenance checks on all future training runs."
+        ]
+      },
+      {
+        id: "aml-t0054",
+        atlasId: "AML.T0054",
+        title: "Autonomous AI Agent Tool-Use Privilege Escalation",
+        component: "AI Agent Orchestrator & Tool/API Connectors",
+        tactics: ["Execution", "Privilege Escalation"],
+        severity: "Critical",
+        sla: "15 mins",
+        attackVector: "Manipulated input or multi-step reasoning drift causes an autonomous AI agent to invoke over-privileged internal APIs or chain tools outside its intended authorization boundary.",
+        impact: "Unauthorized data modification or exfiltration in connected SaaS/databases, lateral movement via delegated service principals, and compliance breach.",
+        iocs: [
+          "Agent invoking admin/write API endpoints outside normal business-hour workflows.",
+          "Unexpected tool-chaining sequences in orchestrator execution traces.",
+          "IAM audit alerts showing AI service principal accessing restricted resources."
+        ],
+        planOfAction: [
+          "Immediately revoke the AI agent's OAuth tokens, API keys, and delegated IAM roles.",
+          "Switch the agent orchestrator to read-only or offline maintenance mode.",
+          "Audit downstream database and SaaS logs to identify all records read or modified.",
+          "Block unauthorized egress endpoints at the API gateway and service mesh.",
+          "Page Incident Commander and Legal/Compliance for breach scoping."
+        ],
+        forensics: [
+          "Preserve complete agent execution traces, chain-of-thought logs, and raw tool-call JSON payloads.",
+          "Capture IAM role bindings, OAuth scopes, and token issuance logs active during the incident.",
+          "Correlate agent request IDs with downstream database and SaaS audit logs.",
+          "Snapshot the agent's system prompt, tool manifest, and orchestrator version."
         ],
         restore: [
           "Re-issue strictly scoped, least-privilege credentials limited to explicit allowlisted endpoints.",
-          "Enforce human-in-the-loop (HITL) approval gates for high-risk or write/export tool invocations.",
-          "Validate tool-call parameter schemas and egress DLP filters in staging via regression testing.",
-          "Perform a staged canary rollout with real-time alerting on anomalous tool invocation volumes."
+          "Enforce mandatory human-in-the-loop (HITL) approval gates for write, delete, or export tools.",
+          "Validate strict JSON schema enforcement and parameter sanitization on all tool bindings.",
+          "Perform a staged canary rollout with real-time SIEM alerts on anomalous tool invocations."
         ]
       },
       {
-        id: "ATLAS-IR-003",
-        title: "Knowledge Base / RAG Corpus Poisoning",
-        component: "Vector Store & Document Sync Service",
-        tactics: ["Initial Access", "Impact"],
+        id: "aml-t0024-000",
+        atlasId: "AML.T0024.000",
+        title: "Membership Inference & PII Leakage from Fine-Tuned LLM",
+        component: "Fine-Tuned Enterprise LLM & Inference Endpoint",
+        tactics: ["Exfiltration"],
         severity: "High",
         sla: "30 mins",
-        summary: "Unauthorized or corrupted records were systematically introduced into the enterprise knowledge corpus, degrading retrieval accuracy and injecting fabricated policy guidance into AI responses.",
-        impact: "Loss of trust in AI-assisted decision-making, operational errors driven by inaccurate answers, and persistent integrity degradation across the knowledge base.",
-        affectedAssets: ["Production Vector Store", "SharePoint/Confluence Sync Connector", "Internal Knowledge Assistant"],
+        attackVector: "Targeted prefix-completion or membership-inference prompts coax a fine-tuned LLM into regurgitating memorized PII, credentials, or proprietary records from its training set.",
+        impact: "Unauthorized exposure of regulated personal data (GDPR/CCPA/HIPAA), customer trust erosion, and mandatory regulatory breach notification.",
+        iocs: [
+          "PII/DLP scanner alerts triggered on outbound LLM completions.",
+          "Repetitive prefix-probing queries testing for specific customer names or email domains.",
+          "Unusually high verbatim overlap between model outputs and private training corpora."
+        ],
         planOfAction: [
-          "Halt scheduled corpus synchronization jobs to stop further propagation.",
-          "Identify the ingestion timestamp and source account associated with the anomalous batch.",
-          "Roll back the vector index to the last verified clean snapshot.",
-          "Revoke write/upload permissions for the compromised or misconfigured sync identity.",
-          "Publish an internal advisory warning users of potential inaccuracies during the affected window."
+          "Enable strict real-time DLP/PII redaction filters on the LLM output gateway.",
+          "Temporarily restrict access to the fine-tuned endpoint or route traffic to the base model.",
+          "Identify affected user accounts and quantify exposed PII records from gateway logs.",
+          "Notify Data Protection Officer (DPO) and Legal team to initiate privacy assessment.",
+          "Block abusive querying accounts exhibiting systematic extraction behavior."
         ],
         forensics: [
-          "Preserve a copy of the poisoned vector index partition and raw source documents before rollback.",
-          "Extract sync connector audit logs, API caller identities, and source repository commit history.",
-          "Analyze retrieval telemetry to measure how frequently poisoned chunks were surfaced to users.",
-          "Document embedding model version and chunking pipeline configuration."
+          "Export prompt/response transcripts containing confirmed or suspected PII regurgitation.",
+          "Audit the fine-tuning dataset manifest to verify whether unredacted PII was ingested.",
+          "Collect API gateway logs identifying all callers who triggered DLP alerts.",
+          "Record model checkpoint ID, temperature settings, and active output-filter versions."
         ],
         restore: [
-          "Rebuild the knowledge index exclusively from cryptographically verified or approved source repositories.",
-          "Implement cryptographic signing, approval workflows, and anomaly detection on bulk corpus updates.",
-          "Run automated retrieval accuracy and integrity benchmarks prior to production cutover.",
-          "Monitor corpus delta metrics and user feedback signals for 7 days post-recovery."
+          "Scrub and anonymize the fine-tuning corpus using automated PII redaction and deduplication.",
+          "Retrain the model using differential privacy techniques or transition to a RAG architecture with RBAC.",
+          "Run automated memorization and PII-extraction red-team probes in staging prior to release.",
+          "Maintain continuous outbound DLP monitoring and alerting on all production completions."
         ]
       },
       {
-        id: "ATLAS-IR-004",
-        title: "Model Inference API Abuse & Resource Exhaustion",
-        component: "Public Inference API & GPU Cluster",
-        tactics: ["Impact"],
-        severity: "High",
-        sla: "30 mins",
-        summary: "Automated high-volume, max-token requests targeted the model inference endpoint, exhausting GPU compute capacity, spiking cloud inference costs, and degrading latency for legitimate users.",
-        impact: "Service availability degradation (denial of service), unexpected cloud compute spend, and potential cascading timeouts in dependent applications.",
-        affectedAssets: ["Inference API Gateway", "GPU Autoscaling Cluster", "Billing & Quota Management"],
-        planOfAction: [
-          "Apply emergency rate limiting, token-per-minute (TPM) caps, and IP/API-key blocks at the gateway.",
-          "Temporarily cap maximum output token lengths and disable non-essential heavy model tiers.",
-          "Verify cloud autoscaling ceilings to prevent runaway compute expenditure.",
-          "Isolate abusive tenant keys or unauthenticated traffic sources.",
-          "Communicate degraded service status on the internal/external status page if SLA is impacted."
-        ],
-        forensics: [
-          "Preserve API gateway access logs, client IP distributions, user-agent strings, and API key IDs.",
-          "Capture GPU utilization metrics, queue depth telemetry, and token-consumption histograms.",
-          "Sample representative abusive request payloads (prompt length, concurrency patterns) for signature tuning.",
-          "Record autoscaling event logs and cost-anomaly alerts."
-        ],
-        restore: [
-          "Remove emergency global throttles once abusive keys/IPs are permanently blocked.",
-          "Implement tiered per-tenant token quotas, burst limits, and adaptive WAF rules.",
-          "Load-test the inference gateway in staging to verify graceful degradation under spike conditions.",
-          "Enable automated billing circuit-breakers and real-time latency/TPM anomaly alerts."
-        ]
-      },
-      {
-        id: "ATLAS-IR-005",
-        title: "Misconfigured AI Assistant Memory & Cross-Tenant Leakage",
-        component: "Session Cache & Long-Term Memory Store",
-        tactics: ["Exfiltration", "Impact"],
+        id: "aml-t0015",
+        atlasId: "AML.T0015",
+        title: "Adversarial Perturbation Evasion on Production Vision Classifier",
+        component: "Computer Vision Inference Service",
+        tactics: ["ML Attack Staging", "Impact"],
         severity: "Medium",
         sla: "2 hours",
-        summary: "A configuration defect in the conversation memory cache caused session identifiers to collide or omit tenant scoping, surfacing fragments of one user's prior context to another tenant.",
-        impact: "Unauthorized cross-tenant disclosure of conversational context, privacy compliance exposure, and erosion of customer confidence.",
-        affectedAssets: ["Conversation Memory Database", "Session Management Middleware", "Multi-Tenant AI Assistant"],
+        attackVector: "Crafted imperceptible pixel perturbations or physical adversarial patches submitted to the vision API to force misclassifications and bypass automated safety or fraud checks.",
+        impact: "Bypass of automated visual inspection, content moderation, or identity verification controls, leading to localized operational or fraud losses.",
+        iocs: [
+          "High-frequency image submissions with anomalous high-frequency noise spectra.",
+          "Sudden drop in classifier confidence margins or discordant ensemble predictions.",
+          "Human-review escalation flagging obvious visual content misclassified as benign."
+        ],
         planOfAction: [
-          "Disable persistent cross-session memory caching immediately (fall back to stateless sessions).",
-          "Flush the affected memory cache store after taking a forensic snapshot.",
-          "Identify the exact deployment or configuration change that removed tenant isolation.",
-          "Determine the scope of impacted tenant IDs and notify Privacy/Compliance stakeholders.",
-          "Verify that stateless mode strictly isolates active in-flight requests."
+          "Route low-confidence or high-noise-anomaly image submissions to manual human review.",
+          "Enable input preprocessing defenses (e.g., JPEG re-compression, spatial smoothing) at the gateway.",
+          "Throttle or block client accounts submitting repeated adversarial image variants.",
+          "Alert fraud/trust-and-safety operations to review recent automated approvals.",
+          "Log incident scope and coordinate with Computer Vision ML engineers."
         ],
         forensics: [
-          "Snapshot memory cache keys, namespace prefixes, and TTL configurations prior to flushing.",
-          "Collect application logs showing session ID generation, tenant-ID binding, and cache hit/miss events.",
-          "Review CI/CD deployment diffs and infrastructure-as-code (IaC) changes for the memory service.",
-          "Export affected prompt assembly logs to confirm which context snippets crossed tenant boundaries."
+          "Archive raw submitted image artifacts, SHA-256 hashes, and EXIF/upload metadata.",
+          "Export classifier confidence vectors, saliency maps, and preprocessing pipeline logs.",
+          "Correlate client IP/account telemetry to identify iterative black-box optimization attempts.",
+          "Record vision model version, threshold configs, and ensemble routing rules."
         ],
         restore: [
-          "Deploy patched middleware enforcing strict cryptographic tenant-ID + user-ID composite cache keys.",
-          "Add automated integration tests verifying zero cross-tenant memory retrieval under concurrent load.",
-          "Re-enable persistent memory gradually for a canary tenant cohort with continuous isolation auditing.",
-          "Maintain heightened audit logging on memory read/write operations for 14 days."
+          "Retrain or fine-tune the vision classifier with adversarial training incorporating captured samples.",
+          "Deploy an auxiliary out-of-distribution (OOD) / perturbation detector ahead of the primary model.",
+          "Validate robustness against standard adversarial benchmark suites in staging.",
+          "Gradually restore automated approval thresholds while monitoring human-review override rates."
         ]
       }
     ];
 
-    // Master Runbook 5 Phases
+    // 5-Phase Master Runbook
     const masterRunbookPhases = [
       {
-        phase: "Phase 1: Prepare",
-        color: "cyan",
+        phase: "Phase 1: Preparation & Readiness",
         desc: "Maintain AI asset inventory, logging readiness, and emergency kill-switches before an incident occurs.",
         steps: [
           "Verify centralized, immutable logging is active for all LLM gateways, RAG pipelines, and AI agents.",
@@ -787,18 +944,16 @@ Next Update: [Timestamp UTC]</pre>
         ]
       },
       {
-        phase: "Phase 2: Detect & Triage",
-        color: "indigo",
-        desc: "Validate alerts, determine scope, map to high-level MITRE ATLAS tactics, and assign severity.",
+        phase: "Phase 2: Detection & Triage",
+        desc: "Validate alerts, determine scope, map to MITRE ATLAS techniques, and assign severity.",
         steps: [
-          "Correlate SIEM, AI gateway, and guardrail alerts to confirm true-positive activity.",
-          "Map observed behavior to high-level MITRE ATLAS tactics (Initial Access, Execution, Exfiltration, Impact).",
-          "Assign SEV-1 to SEV-4 classification and activate the Incident Commander and war room if SEV-1/2."
+          "Correlate SIEM, AI gateway, DLP, and guardrail alerts to confirm true-positive activity.",
+          "Map observed behavior to MITRE ATLAS tactics and technique IDs.",
+          "Assign SEV-1 to SEV-4 classification and activate Incident Commander / War Room if SEV-1 or SEV-2."
         ]
       },
       {
-        phase: "Phase 3: Contain",
-        color: "amber",
+        phase: "Phase 3: Containment & Isolation",
         desc: "Stop active harm while preserving volatile forensic evidence.",
         steps: [
           "Execute targeted containment (revoke agent tokens, quarantine RAG docs, or throttle inference APIs).",
@@ -807,45 +962,75 @@ Next Update: [Timestamp UTC]</pre>
         ]
       },
       {
-        phase: "Phase 4: Forensics & Investigation",
-        color: "rose",
-        desc: "Preserve chain of custody and determine root cause across prompts, data, and identity layers.",
+        phase: "Phase 4: AI Forensics & Eradication",
+        desc: "Preserve chain of custody, determine root cause, and purge tainted artifacts.",
         steps: [
           "Snapshot prompt/response logs, retrieved RAG chunks, and model/guardrail version metadata.",
           "Correlate AI gateway correlation IDs with IAM and downstream API/database audit logs.",
-          "Document root cause, exposure window, and affected data or tenants for governance reporting."
+          "Purge tainted vector indices or roll back altered prompts/weights to verified golden baselines."
         ]
       },
       {
-        phase: "Phase 5: Eradicate & Restore",
-        color: "emerald",
-        desc: "Rebuild clean artifacts, harden controls, validate via evals, and return safely to production.",
+        phase: "Phase 5: Recovery & Post-Incident Review",
+        desc: "Validate fixes via red-team evals, restore safely, and document lessons learned.",
         steps: [
-          "Purge tainted vector indices or roll back altered prompts/models to verified clean baselines.",
           "Run adversarial regression and safety evaluation suites in staging to confirm fix efficacy.",
-          "Execute staged canary restoration with 72-hour enhanced monitoring and schedule post-incident review."
+          "Execute staged canary restoration (5% -> 25% -> 100%) with 72-hour enhanced monitoring.",
+          "Export final incident report (.md/.pdf) and conduct blameless post-incident review."
         ]
       }
     ];
 
     // ---------------------------------------------------------
-    // 2. APPLICATION STATE
+    // 2. PERSISTENT STATE (localStorage)
     // ---------------------------------------------------------
-    const state = {
+    const defaultState = {
       activeSection: 'dashboard',
       triageChecked: new Array(triageItems.length).fill(false),
-      runbookChecked: {}, // key: "phaseIdx-stepIdx" => boolean
-      scenarioPlanChecked: {}, // key: "scenarioId-stepIdx" => boolean
+      runbookChecked: {}, // "phaseIdx-stepIdx": boolean
+      scenarioChecked: {}, // "scenarioId-tab-stepIdx": boolean
       activeModalScenarioId: null,
       activeModalTab: 'overview'
     };
 
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(defaultState);
+        const parsed = JSON.parse(raw);
+        return {
+          ...structuredClone(defaultState),
+          triageChecked: Array.isArray(parsed.triageChecked) && parsed.triageChecked.length === triageItems.length
+            ? parsed.triageChecked
+            : new Array(triageItems.length).fill(false),
+          runbookChecked: parsed.runbookChecked || {},
+          scenarioChecked: parsed.scenarioChecked || {}
+        };
+      } catch (e) {
+        return structuredClone(defaultState);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          triageChecked: state.triageChecked,
+          runbookChecked: state.runbookChecked,
+          scenarioChecked: state.scenarioChecked
+        }));
+      } catch (e) {
+        // Ignore storage quota errors gracefully
+      }
+    }
+
     const sectionMeta = {
       dashboard: { title: "Operations Dashboard", subtitle: "Real-time overview of AI threat readiness, ATLAS tactics, and triage status" },
-      scenarios: { title: "Incident Scenarios", subtitle: "Searchable AI security playbooks mapped to high-level MITRE ATLAS tactics" },
-      runbook: { title: "Master Runbook & Plan of Action", subtitle: "Interactive 5-phase incident response workflow for SOC & ML teams" },
+      scenarios: { title: "Incident Scenarios", subtitle: "Searchable AI security playbooks mapped to MITRE ATLAS techniques" },
+      runbook: { title: "Master Runbook & Plan of Action", subtitle: "Interactive 5-phase incident response workflow with live export" },
       forensics: { title: "Forensics & Restore Guide", subtitle: "Best practices for AI telemetry preservation, revocation, rollback, and validation" },
-      help: { title: "Help & Reference", subtitle: "Severity definitions, RACI roles, glossary, and quick escalation templates" }
+      help: { title: "Help & Reference", subtitle: "Severity matrix, ATLAS tactic reference, and copyable escalation templates" }
     };
 
     // ---------------------------------------------------------
@@ -853,13 +1038,10 @@ Next Update: [Timestamp UTC]</pre>
     // ---------------------------------------------------------
     function switchSection(sectionId) {
       state.activeSection = sectionId;
-
-      // Toggle section visibility
       document.querySelectorAll('.page-section').forEach(el => {
         el.classList.toggle('hidden', el.id !== `section-${sectionId}`);
       });
 
-      // Update active nav styling
       document.querySelectorAll('.nav-btn').forEach(btn => {
         const isActive = btn.dataset.nav === sectionId;
         btn.className = isActive
@@ -867,13 +1049,10 @@ Next Update: [Timestamp UTC]</pre>
           : "nav-btn w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors text-left text-slate-400 hover:text-white hover:bg-slate-800/70 border border-transparent";
       });
 
-      // Update header title & subtitle
       if (sectionMeta[sectionId]) {
         document.getElementById('headerTitle').textContent = sectionMeta[sectionId].title;
         document.getElementById('headerSubtitle').textContent = sectionMeta[sectionId].subtitle;
       }
-
-      // Close mobile sidebar after navigation
       toggleSidebar(false);
     }
 
@@ -895,11 +1074,11 @@ Next Update: [Timestamp UTC]</pre>
     function renderTriageChecklist() {
       const container = document.getElementById('triageChecklistContainer');
       container.innerHTML = triageItems.map((item, idx) => {
-        const checked = state.triageChecked[idx];
+        const checked = !!state.triageChecked[idx];
         return `
           <label class="flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-colors ${checked ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-slate-950 border-slate-800 hover:border-slate-700'}">
             <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleTriageItem(${idx})" class="mt-0.5 w-4 h-4 rounded accent-cyan-500 cursor-pointer shrink-0" />
-            <span class="text-xs leading-relaxed ${checked ? 'text-slate-300 line-through' : 'text-slate-200'}">${item}</span>
+            <span class="text-xs leading-relaxed ${checked ? 'text-slate-400 line-through' : 'text-slate-200'}">${item}</span>
           </label>
         `;
       }).join('');
@@ -908,16 +1087,21 @@ Next Update: [Timestamp UTC]</pre>
       const pct = Math.round((done / triageItems.length) * 100);
       document.getElementById('triageProgressText').textContent = `${done} / ${triageItems.length} Completed`;
       document.getElementById('triageProgressBar').style.width = `${pct}%`;
+      document.getElementById('dashTriagePercent').textContent = `${pct}%`;
+      document.getElementById('dashTriageSub').textContent = `${done} of ${triageItems.length} stabilization steps done`;
     }
 
     function toggleTriageItem(idx) {
       state.triageChecked[idx] = !state.triageChecked[idx];
+      saveState();
       renderTriageChecklist();
     }
 
     function resetTriageChecklist() {
       state.triageChecked = new Array(triageItems.length).fill(false);
+      saveState();
       renderTriageChecklist();
+      showToast('15-Minute Triage checklist reset');
     }
 
     // ---------------------------------------------------------
@@ -929,6 +1113,15 @@ Next Update: [Timestamp UTC]</pre>
       return 'bg-sky-500/15 text-sky-400 border border-sky-500/30';
     }
 
+    function getScenarioProgress(s) {
+      const total = s.planOfAction.length + s.forensics.length + s.restore.length;
+      let done = 0;
+      s.planOfAction.forEach((_, i) => { if (state.scenarioChecked[`${s.id}-plan-${i}`]) done++; });
+      s.forensics.forEach((_, i) => { if (state.scenarioChecked[`${s.id}-forensics-${i}`]) done++; });
+      s.restore.forEach((_, i) => { if (state.scenarioChecked[`${s.id}-restore-${i}`]) done++; });
+      return { done, total, pct: total ? Math.round((done / total) * 100) : 0 };
+    }
+
     function renderScenariosTable() {
       const search = document.getElementById('scenarioSearch').value.trim().toLowerCase();
       const sevFilter = document.getElementById('severityFilter').value;
@@ -936,7 +1129,7 @@ Next Update: [Timestamp UTC]</pre>
 
       const filtered = scenarios.filter(s => {
         const matchesSearch = !search ||
-          s.id.toLowerCase().includes(search) ||
+          s.atlasId.toLowerCase().includes(search) ||
           s.title.toLowerCase().includes(search) ||
           s.component.toLowerCase().includes(search);
         const matchesSev = sevFilter === 'ALL' || s.severity === sevFilter;
@@ -954,31 +1147,41 @@ Next Update: [Timestamp UTC]</pre>
       }
 
       emptyState.classList.add('hidden');
-      tbody.innerHTML = filtered.map(s => `
-        <tr onclick="openScenarioModal('${s.id}')" class="hover:bg-slate-800/50 cursor-pointer transition-colors">
-          <td class="py-4 px-4 font-mono text-xs font-semibold text-cyan-300 whitespace-nowrap">${s.id}</td>
-          <td class="py-4 px-4 font-semibold text-white min-w-[220px]">${s.title}</td>
-          <td class="py-4 px-4 text-xs text-slate-300 min-w-[160px]">${s.component}</td>
-          <td class="py-4 px-4">
-            <div class="flex flex-wrap gap-1.5">
-              ${s.tactics.map(t => `<span class="px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-300 border border-indigo-500/25 text-[11px] font-medium whitespace-nowrap">${t}</span>`).join('')}
-            </div>
-          </td>
-          <td class="py-4 px-4 whitespace-nowrap">
-            <span class="px-2.5 py-1 rounded-full text-xs font-bold ${getSeverityBadgeClass(s.severity)}">${s.severity}</span>
-          </td>
-          <td class="py-4 px-4 text-xs text-slate-300 whitespace-nowrap">${s.sla}</td>
-          <td class="py-4 px-4 text-right whitespace-nowrap">
-            <button onclick="event.stopPropagation(); openScenarioModal('${s.id}')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-cyan-500 hover:text-slate-950 text-xs font-semibold text-slate-200 transition-colors">
-              View Details
-            </button>
-          </td>
-        </tr>
-      `).join('');
+      tbody.innerHTML = filtered.map(s => {
+        const prog = getScenarioProgress(s);
+        return `
+          <tr onclick="openScenarioModal('${s.id}')" class="hover:bg-slate-800/50 cursor-pointer transition-colors">
+            <td class="py-4 px-4 font-mono text-xs font-semibold text-cyan-300 whitespace-nowrap">${s.atlasId}</td>
+            <td class="py-4 px-4 font-semibold text-white min-w-[220px]">${s.title}</td>
+            <td class="py-4 px-4 text-xs text-slate-300 min-w-[160px]">${s.component}</td>
+            <td class="py-4 px-4">
+              <div class="flex flex-wrap gap-1.5">
+                ${s.tactics.map(t => `<span class="px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-300 border border-indigo-500/25 text-[11px] font-medium whitespace-nowrap">${t}</span>`).join('')}
+              </div>
+            </td>
+            <td class="py-4 px-4 whitespace-nowrap">
+              <span class="px-2.5 py-1 rounded-full text-xs font-bold ${getSeverityBadgeClass(s.severity)}">${s.severity}</span>
+            </td>
+            <td class="py-4 px-4 whitespace-nowrap">
+              <div class="flex items-center gap-2">
+                <div class="w-16 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                  <div class="h-full bg-cyan-400" style="width:${prog.pct}%"></div>
+                </div>
+                <span class="text-xs text-slate-400 font-mono">${prog.pct}%</span>
+              </div>
+            </td>
+            <td class="py-4 px-4 text-right whitespace-nowrap">
+              <button onclick="event.stopPropagation(); openScenarioModal('${s.id}')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-cyan-500 hover:text-slate-950 text-xs font-semibold text-slate-200 transition-colors">
+                View Runbook
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
     }
 
     // ---------------------------------------------------------
-    // 6. SCENARIO POPUP MODAL (TABBED)
+    // 6. SCENARIO POPUP MODAL (4 TABS + CHECKLISTS)
     // ---------------------------------------------------------
     function openScenarioModal(scenarioId) {
       state.activeModalScenarioId = scenarioId;
@@ -987,11 +1190,11 @@ Next Update: [Timestamp UTC]</pre>
       const scenario = scenarios.find(s => s.id === scenarioId);
       if (!scenario) return;
 
-      document.getElementById('modalId').textContent = scenario.id;
+      document.getElementById('modalAtlasId').textContent = scenario.atlasId;
       const sevEl = document.getElementById('modalSeverity');
       sevEl.textContent = scenario.severity;
       sevEl.className = `px-2.5 py-0.5 rounded-full text-xs font-bold ${getSeverityBadgeClass(scenario.severity)}`;
-      document.getElementById('modalSla').textContent = `Target Containment SLA: ${scenario.sla}`;
+      document.getElementById('modalSla').textContent = `Containment SLA: ${scenario.sla}`;
       document.getElementById('modalTitle').textContent = scenario.title;
 
       const modal = document.getElementById('scenarioModal');
@@ -1015,17 +1218,52 @@ Next Update: [Timestamp UTC]</pre>
       renderModalTab();
     }
 
-    function toggleScenarioStep(scenarioId, idx) {
-      const key = `${scenarioId}-${idx}`;
-      state.scenarioPlanChecked[key] = !state.scenarioPlanChecked[key];
+    function toggleScenarioStep(scenarioId, tab, idx) {
+      const key = `${scenarioId}-${tab}-${idx}`;
+      state.scenarioChecked[key] = !state.scenarioChecked[key];
+      saveState();
       renderModalTab();
+      renderScenariosTable();
+    }
+
+    function renderChecklistTabHtml(scenarioId, tab, title, subtitle, items) {
+      const total = items.length;
+      const done = items.filter((_, idx) => state.scenarioChecked[`${scenarioId}-${tab}-${idx}`]).length;
+      const pct = total ? Math.round((done / total) * 100) : 0;
+
+      return `
+        <div class="space-y-4">
+          <div class="space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div>
+                <span class="font-bold text-white">${title}</span>
+                <p class="text-slate-400 mt-0.5">${subtitle}</p>
+              </div>
+              <span class="font-bold text-cyan-400">${done} / ${total} Completed (${pct}%)</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+              <div class="h-full bg-gradient-to-r from-cyan-500 to-emerald-400 transition-all duration-300" style="width: ${pct}%"></div>
+            </div>
+          </div>
+          <div class="space-y-2.5">
+            ${items.map((step, idx) => {
+              const checked = !!state.scenarioChecked[`${scenarioId}-${tab}-${idx}`];
+              return `
+                <label class="flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-colors ${checked ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-slate-950 border-slate-800 hover:border-slate-700'}">
+                  <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleScenarioStep('${scenarioId}', '${tab}', ${idx})" class="mt-0.5 w-4 h-4 rounded accent-cyan-500 cursor-pointer shrink-0" />
+                  <span class="text-xs leading-relaxed ${checked ? 'text-slate-400 line-through' : 'text-slate-200'}">${step}</span>
+                </label>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
     }
 
     function renderModalTab() {
       const scenario = scenarios.find(s => s.id === state.activeModalScenarioId);
       if (!scenario) return;
 
-      // Update tab button styles
       document.querySelectorAll('.modal-tab-btn').forEach(btn => {
         const isActive = btn.dataset.tab === state.activeModalTab;
         btn.className = isActive
@@ -1039,86 +1277,56 @@ Next Update: [Timestamp UTC]</pre>
         body.innerHTML = `
           <div class="space-y-4">
             <div class="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
-              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Incident Summary</h3>
-              <p class="text-sm text-slate-200 leading-relaxed">${scenario.summary}</p>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Attack Vector</h3>
+              <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">${scenario.attackVector}</p>
             </div>
             <div class="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
-              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Business & Security Impact</h3>
-              <p class="text-sm text-slate-200 leading-relaxed">${scenario.impact}</p>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Business & Technical Impact</h3>
+              <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">${scenario.impact}</p>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div class="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Affected Assets</h3>
-                <ul class="space-y-1.5 text-xs text-slate-300 list-disc list-inside">
-                  ${scenario.affectedAssets.map(a => `<li>${a}</li>`).join('')}
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Indicators of Compromise (IoCs)</h3>
+                <ul class="space-y-1.5 text-xs text-slate-300 list-disc list-inside leading-relaxed">
+                  ${scenario.iocs.map(ioc => `<li>${ioc}</li>`).join('')}
                 </ul>
               </div>
-              <div class="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">High-Level MITRE ATLAS Tactics</h3>
-                <div class="flex flex-wrap gap-2 pt-1">
-                  ${scenario.tactics.map(t => `<span class="px-2.5 py-1 rounded-lg bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 text-xs font-semibold">${t}</span>`).join('')}
+              <div class="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+                <div>
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Affected Component</h3>
+                  <p class="text-xs text-slate-200 font-medium">${scenario.component}</p>
+                </div>
+                <div>
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">MITRE ATLAS Tactics</h3>
+                  <div class="flex flex-wrap gap-2">
+                    ${scenario.tactics.map(t => `<span class="px-2.5 py-1 rounded-lg bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 text-xs font-semibold">${t}</span>`).join('')}
+                  </div>
                 </div>
               </div>
             </div>
           </div>
         `;
       } else if (state.activeModalTab === 'plan') {
-        const total = scenario.planOfAction.length;
-        const done = scenario.planOfAction.filter((_, idx) => state.scenarioPlanChecked[`${scenario.id}-${idx}`]).length;
-        const pct = Math.round((done / total) * 100);
-
-        body.innerHTML = `
-          <div class="space-y-4">
-            <div class="space-y-2">
-              <div class="flex items-center justify-between text-xs">
-                <span class="font-semibold text-slate-300">Containment & Response Checklist</span>
-                <span class="font-bold text-cyan-400">${done} / ${total} Completed (${pct}%)</span>
-              </div>
-              <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
-                <div class="h-full bg-gradient-to-r from-cyan-500 to-emerald-400 transition-all duration-300" style="width: ${pct}%"></div>
-              </div>
-            </div>
-            <div class="space-y-2.5">
-              ${scenario.planOfAction.map((step, idx) => {
-                const checked = !!state.scenarioPlanChecked[`${scenario.id}-${idx}`];
-                return `
-                  <label class="flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-colors ${checked ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-slate-950 border-slate-800 hover:border-slate-700'}">
-                    <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleScenarioStep('${scenario.id}', ${idx})" class="mt-0.5 w-4 h-4 rounded accent-cyan-500 cursor-pointer shrink-0" />
-                    <span class="text-xs leading-relaxed ${checked ? 'text-slate-400 line-through' : 'text-slate-200'}">${step}</span>
-                  </label>
-                `;
-              }).join('')}
-            </div>
-          </div>
-        `;
+        body.innerHTML = renderChecklistTabHtml(
+          scenario.id, 'plan',
+          'Plan of Action (Containment & Response)',
+          'Execute step-by-step containment actions to neutralize the active threat.',
+          scenario.planOfAction
+        );
       } else if (state.activeModalTab === 'forensics') {
-        body.innerHTML = `
-          <div class="space-y-3">
-            <p class="text-xs text-slate-400">Preserve the following volatile AI telemetry and configuration artifacts before containment actions clear state:</p>
-            <div class="space-y-2.5">
-              ${scenario.forensics.map((item, idx) => `
-                <div class="flex items-start gap-3 p-3.5 rounded-xl bg-slate-950 border border-slate-800">
-                  <span class="w-6 h-6 rounded-lg bg-indigo-500/15 text-indigo-300 font-bold text-xs flex items-center justify-center shrink-0">${idx + 1}</span>
-                  <p class="text-xs text-slate-200 leading-relaxed">${item}</p>
-                </div>
-              `).join('')}
-            </div>
-          </div>
-        `;
+        body.innerHTML = renderChecklistTabHtml(
+          scenario.id, 'forensics',
+          'AI Forensic Collection Steps',
+          'Preserve volatile inference telemetry, snapshots, and provenance hashes.',
+          scenario.forensics
+        );
       } else if (state.activeModalTab === 'restore') {
-        body.innerHTML = `
-          <div class="space-y-3">
-            <p class="text-xs text-slate-400">Complete these eradication, validation, and staged recovery steps before declaring the incident resolved:</p>
-            <div class="space-y-2.5">
-              ${scenario.restore.map((item, idx) => `
-                <div class="flex items-start gap-3 p-3.5 rounded-xl bg-slate-950 border border-slate-800">
-                  <span class="w-6 h-6 rounded-lg bg-emerald-500/15 text-emerald-300 font-bold text-xs flex items-center justify-center shrink-0">${idx + 1}</span>
-                  <p class="text-xs text-slate-200 leading-relaxed">${item}</p>
-                </div>
-              `).join('')}
-            </div>
-          </div>
-        `;
+        body.innerHTML = renderChecklistTabHtml(
+          scenario.id, 'restore',
+          'Restore & Recovery Steps',
+          'Rebuild clean artifacts, validate via red-team evals, and roll out safely.',
+          scenario.restore
+        );
       }
     }
 
@@ -1132,6 +1340,7 @@ Next Update: [Timestamp UTC]</pre>
 
       container.innerHTML = masterRunbookPhases.map((p, pIdx) => {
         const phaseDone = p.steps.filter((_, sIdx) => state.runbookChecked[`${pIdx}-${sIdx}`]).length;
+        const phasePct = Math.round((phaseDone / p.steps.length) * 100);
         totalSteps += p.steps.length;
         completedSteps += phaseDone;
 
@@ -1143,8 +1352,11 @@ Next Update: [Timestamp UTC]</pre>
                 <p class="text-xs text-slate-400 mt-0.5">${p.desc}</p>
               </div>
               <span class="px-2.5 py-1 rounded-full bg-slate-950 border border-slate-800 text-xs font-semibold text-slate-300 self-start sm:self-auto">
-                ${phaseDone} / ${p.steps.length} Done
+                ${phaseDone} / ${p.steps.length} Done (${phasePct}%)
               </span>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+              <div class="h-full bg-cyan-400 transition-all duration-300" style="width:${phasePct}%"></div>
             </div>
             <div class="space-y-2.5">
               ${p.steps.map((step, sIdx) => {
@@ -1163,26 +1375,375 @@ Next Update: [Timestamp UTC]</pre>
       }).join('');
 
       const pct = totalSteps ? Math.round((completedSteps / totalSteps) * 100) : 0;
-      document.getElementById('runbookProgressText').textContent = `${completedSteps} / ${totalSteps} Steps Completed (${pct}%)`;
+      document.getElementById('runbookProgressText').textContent = `${completedSteps} / ${totalSteps} Steps (${pct}%)`;
       document.getElementById('runbookProgressBar').style.width = `${pct}%`;
       document.getElementById('dashRunbookPercent').textContent = `${pct}%`;
     }
 
     function toggleRunbookStep(key) {
       state.runbookChecked[key] = !state.runbookChecked[key];
+      saveState();
       renderMasterRunbook();
     }
 
     function resetMasterRunbook() {
       state.runbookChecked = {};
+      saveState();
       renderMasterRunbook();
+      showToast('Master Runbook checklist reset');
     }
 
     // ---------------------------------------------------------
-    // 8. CLIPBOARD & TOAST UTILITIES
+    // 8. MARKDOWN (.MD) GENERATOR & DOWNLOAD UTILITY
     // ---------------------------------------------------------
-    function copyTemplate(elementId) {
-      const text = document.getElementById(elementId).textContent;
+    function getUtcTimestamp() {
+      return new Date().toISOString().replace('T', ' ').substring(0, 19) + ' UTC';
+    }
+
+    function downloadMarkdownFile(filename, content) {
+      const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`Exported ${filename}`);
+    }
+
+    function buildTriageMarkdown() {
+      const done = state.triageChecked.filter(Boolean).length;
+      const pct = Math.round((done / triageItems.length) * 100);
+      let md = `# 15-Minute AI Incident Triage Checklist\n\n`;
+      md += `> **Generated:** ${getUtcTimestamp()} | **Completion:** ${done}/${triageItems.length} (${pct}%)\n\n`;
+      triageItems.forEach((item, idx) => {
+        md += `- [${state.triageChecked[idx] ? 'x' : ' '}] ${item}\n`;
+      });
+      return md;
+    }
+
+    function buildMasterRunbookMarkdown() {
+      let total = 0, done = 0;
+      masterRunbookPhases.forEach((p, pIdx) => {
+        p.steps.forEach((_, sIdx) => {
+          total++;
+          if (state.runbookChecked[`${pIdx}-${sIdx}`]) done++;
+        });
+      });
+      const pct = total ? Math.round((done / total) * 100) : 0;
+
+      let md = `# Master AI Incident Response Runbook (MITRE ATLAS)\n\n`;
+      md += `> **Generated:** ${getUtcTimestamp()} | **Overall Completion:** ${done}/${total} (${pct}%)\n\n`;
+      masterRunbookPhases.forEach((p, pIdx) => {
+        md += `## ${p.phase}\n_${p.desc}_\n\n`;
+        p.steps.forEach((step, sIdx) => {
+          const checked = !!state.runbookChecked[`${pIdx}-${sIdx}`];
+          md += `- [${checked ? 'x' : ' '}] ${step}\n`;
+        });
+        md += `\n`;
+      });
+      return md;
+    }
+
+    function buildScenarioMarkdown(s) {
+      const prog = getScenarioProgress(s);
+      let md = `# AI Incident Runbook: ${s.title}\n\n`;
+      md += `> **Generated:** ${getUtcTimestamp()} | **Checklist Progress:** ${prog.done}/${prog.total} (${prog.pct}%)\n\n`;
+      md += `| Field | Value |\n| :--- | :--- |\n`;
+      md += `| **MITRE ATLAS ID** | \`${s.atlasId}\` |\n`;
+      md += `| **Severity** | ${s.severity} |\n`;
+      md += `| **Containment SLA** | ${s.sla} |\n`;
+      md += `| **Affected Component** | ${s.component} |\n`;
+      md += `| **ATLAS Tactics** | ${s.tactics.join(', ')} |\n\n`;
+
+      md += `## 1. Overview & Impact\n`;
+      md += `**Attack Vector:** ${s.attackVector}\n\n`;
+      md += `**Business & Technical Impact:** ${s.impact}\n\n`;
+      md += `### Indicators of Compromise (IoCs)\n`;
+      s.iocs.forEach(ioc => { md += `- ${ioc}\n`; });
+      md += `\n`;
+
+      md += `## 2. Plan of Action (Containment & Response)\n`;
+      s.planOfAction.forEach((step, idx) => {
+        const checked = !!state.scenarioChecked[`${s.id}-plan-${idx}`];
+        md += `- [${checked ? 'x' : ' '}] ${step}\n`;
+      });
+      md += `\n`;
+
+      md += `## 3. Forensic Steps\n`;
+      s.forensics.forEach((step, idx) => {
+        const checked = !!state.scenarioChecked[`${s.id}-forensics-${idx}`];
+        md += `- [${checked ? 'x' : ' '}] ${step}\n`;
+      });
+      md += `\n`;
+
+      md += `## 4. Restore & Recovery Steps\n`;
+      s.restore.forEach((step, idx) => {
+        const checked = !!state.scenarioChecked[`${s.id}-restore-${idx}`];
+        md += `- [${checked ? 'x' : ' '}] ${step}\n`;
+      });
+      return md;
+    }
+
+    function exportTriageMD() {
+      downloadMarkdownFile('ai-15min-triage-checklist.md', buildTriageMarkdown());
+    }
+
+    function exportMasterRunbookMD() {
+      downloadMarkdownFile('ai-master-ir-runbook.md', buildMasterRunbookMarkdown());
+    }
+
+    function exportActiveScenarioMD() {
+      const s = scenarios.find(x => x.id === state.activeModalScenarioId);
+      if (!s) return;
+      downloadMarkdownFile(`${s.id}-incident-runbook.md`, buildScenarioMarkdown(s));
+    }
+
+    function copyActiveScenarioMD() {
+      const s = scenarios.find(x => x.id === state.activeModalScenarioId);
+      if (!s) return;
+      copyRawText(buildScenarioMarkdown(s), 'Scenario Markdown copied to clipboard');
+    }
+
+    function exportFullPackageMD() {
+      let md = `# AI MITRE ATLAS Full Incident Response Package\n\n`;
+      md += `> **Exported:** ${getUtcTimestamp()}\n\n---\n\n`;
+      md += buildTriageMarkdown() + `\n---\n\n`;
+      md += buildMasterRunbookMarkdown() + `\n---\n\n`;
+      md += `# Incident Scenario Playbooks (${scenarios.length})\n\n`;
+      scenarios.forEach(s => {
+        md += buildScenarioMarkdown(s) + `\n---\n\n`;
+      });
+      downloadMarkdownFile('atlas-full-ir-package.md', md);
+    }
+
+    // ---------------------------------------------------------
+    // 9. EXECUTIVE PDF GENERATOR UTILITY (jsPDF)
+    // ---------------------------------------------------------
+    function createPdfReport(filename, title, subtitle, buildFn) {
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        showToast('PDF library unavailable—opening print view');
+        window.print();
+        return;
+      }
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+      const pageW = doc.internal.pageSize.getWidth();
+      const pageH = doc.internal.pageSize.getHeight();
+      const margin = 44;
+      const maxW = pageW - margin * 2;
+      let y = margin;
+
+      function ensureSpace(needed) {
+        if (y + needed > pageH - 52) {
+          doc.addPage();
+          y = margin;
+        }
+      }
+
+      // Title Banner (clean light-themed executive header)
+      doc.setFillColor(15, 23, 42); // Slate-900 accent banner
+      doc.rect(0, 0, pageW, 74, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(15);
+      doc.text(title, margin, 34);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9.5);
+      doc.setTextColor(148, 163, 184);
+      doc.text(`${subtitle}  |  Generated: ${getUtcTimestamp()}`, margin, 54);
+      y = 98;
+
+      const api = {
+        sectionHeading(text) {
+          ensureSpace(30);
+          y += 6;
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(12);
+          doc.setTextColor(15, 23, 42);
+          doc.text(text, margin, y);
+          y += 5;
+          doc.setDrawColor(203, 213, 225);
+          doc.setLineWidth(0.75);
+          doc.line(margin, y, pageW - margin, y);
+          y += 14;
+        },
+        subHeading(text) {
+          ensureSpace(22);
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(10);
+          doc.setTextColor(30, 64, 175);
+          doc.text(text, margin, y);
+          y += 14;
+        },
+        paragraph(label, text) {
+          doc.setFontSize(9.5);
+          const full = label ? `${label}: ${text}` : text;
+          const lines = doc.splitTextToSize(full, maxW);
+          ensureSpace(lines.length * 13 + 8);
+          doc.setFont('helvetica', 'normal');
+          doc.setTextColor(30, 41, 59);
+          doc.text(lines, margin, y);
+          y += lines.length * 13 + 6;
+        },
+        metaRow(pairs) {
+          ensureSpace(24);
+          doc.setFillColor(248, 250, 252);
+          doc.setDrawColor(226, 232, 240);
+          doc.roundedRect(margin, y - 10, maxW, 22, 3, 3, 'FD');
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(8.5);
+          doc.setTextColor(51, 65, 85);
+          const colW = maxW / pairs.length;
+          pairs.forEach((p, idx) => {
+            doc.text(`${p[0]}: ${p[1]}`, margin + 8 + idx * colW, y + 4);
+          });
+          y += 22;
+        },
+        bullet(text) {
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(9.5);
+          const lines = doc.splitTextToSize(`•  ${text}`, maxW - 8);
+          ensureSpace(lines.length * 13 + 4);
+          doc.setTextColor(51, 65, 85);
+          doc.text(lines, margin + 6, y);
+          y += lines.length * 13 + 4;
+        },
+        checkItem(checked, text) {
+          const box = checked ? '[X]' : '[ ]';
+          doc.setFont('helvetica', checked ? 'bold' : 'normal');
+          doc.setFontSize(9.5);
+          const lines = doc.splitTextToSize(`${box}  ${text}`, maxW - 8);
+          ensureSpace(lines.length * 13 + 5);
+          doc.setTextColor(checked ? 22 : 30, checked ? 101 : 41, checked ? 52 : 59);
+          doc.text(lines, margin + 6, y);
+          y += lines.length * 13 + 5;
+        },
+        pageBreak() {
+          doc.addPage();
+          y = margin;
+        }
+      };
+
+      buildFn(api);
+
+      // Add footers with page numbers across all pages
+      const pageCount = doc.internal.getNumberOfPages();
+      for (let i = 1; i <= pageCount; i++) {
+        doc.setPage(i);
+        doc.setDrawColor(226, 232, 240);
+        doc.line(margin, pageH - 34, pageW - margin, pageH - 34);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
+        doc.setTextColor(100, 116, 139);
+        doc.text('AI MITRE ATLAS Incident Response Hub & Runbook', margin, pageH - 20);
+        doc.text(`Page ${i} of ${pageCount}`, pageW - margin, pageH - 20, { align: 'right' });
+      }
+
+      doc.save(filename);
+      showToast(`Exported ${filename}`);
+    }
+
+    function exportTriagePDF() {
+      const done = state.triageChecked.filter(Boolean).length;
+      createPdfReport(
+        'ai-15min-triage-checklist.pdf',
+        '15-Minute AI Incident Triage Checklist',
+        `Completion: ${done}/${triageItems.length} Steps`,
+        (pdf) => {
+          pdf.sectionHeading('Immediate Stabilization Checklist');
+          triageItems.forEach((item, idx) => pdf.checkItem(!!state.triageChecked[idx], item));
+        }
+      );
+    }
+
+    function exportMasterRunbookPDF() {
+      createPdfReport(
+        'ai-master-ir-runbook.pdf',
+        'Master AI Incident Response Runbook',
+        '5-Phase MITRE ATLAS SOC Workflow',
+        (pdf) => {
+          masterRunbookPhases.forEach((p, pIdx) => {
+            pdf.sectionHeading(p.phase);
+            pdf.paragraph('', p.desc);
+            p.steps.forEach((step, sIdx) => {
+              pdf.checkItem(!!state.runbookChecked[`${pIdx}-${sIdx}`], step);
+            });
+          });
+        }
+      );
+    }
+
+    function renderScenarioIntoPdf(pdf, s) {
+      const prog = getScenarioProgress(s);
+      pdf.metaRow([
+        ['ATLAS ID', s.atlasId],
+        ['Severity', s.severity],
+        ['SLA', s.sla],
+        ['Progress', `${prog.pct}%`]
+      ]);
+      pdf.paragraph('Affected Component', s.component);
+      pdf.paragraph('ATLAS Tactics', s.tactics.join(', '));
+
+      pdf.sectionHeading('1. Overview & Impact');
+      pdf.paragraph('Attack Vector', s.attackVector);
+      pdf.paragraph('Impact', s.impact);
+      pdf.subHeading('Indicators of Compromise (IoCs)');
+      s.iocs.forEach(ioc => pdf.bullet(ioc));
+
+      pdf.sectionHeading('2. Plan of Action (Containment & Response)');
+      s.planOfAction.forEach((step, idx) => pdf.checkItem(!!state.scenarioChecked[`${s.id}-plan-${idx}`], step));
+
+      pdf.sectionHeading('3. Forensic Steps');
+      s.forensics.forEach((step, idx) => pdf.checkItem(!!state.scenarioChecked[`${s.id}-forensics-${idx}`], step));
+
+      pdf.sectionHeading('4. Restore & Recovery Steps');
+      s.restore.forEach((step, idx) => pdf.checkItem(!!state.scenarioChecked[`${s.id}-restore-${idx}`], step));
+    }
+
+    function exportActiveScenarioPDF() {
+      const s = scenarios.find(x => x.id === state.activeModalScenarioId);
+      if (!s) return;
+      createPdfReport(
+        `${s.id}-incident-runbook.pdf`,
+        s.title,
+        `MITRE ATLAS ${s.atlasId} | ${s.severity} Severity`,
+        (pdf) => renderScenarioIntoPdf(pdf, s)
+      );
+    }
+
+    function exportFullPackagePDF() {
+      createPdfReport(
+        'atlas-full-ir-package.pdf',
+        'AI MITRE ATLAS Full Incident Response Package',
+        'Triage Checklist + 5-Phase Master Runbook + 6 Scenario Playbooks',
+        (pdf) => {
+          pdf.sectionHeading('Part 1: 15-Minute Incident Triage Checklist');
+          triageItems.forEach((item, idx) => pdf.checkItem(!!state.triageChecked[idx], item));
+
+          pdf.pageBreak();
+          pdf.sectionHeading('Part 2: Master AI Incident Response Runbook');
+          masterRunbookPhases.forEach((p, pIdx) => {
+            pdf.subHeading(p.phase);
+            p.steps.forEach((step, sIdx) => pdf.checkItem(!!state.runbookChecked[`${pIdx}-${sIdx}`], step));
+          });
+
+          scenarios.forEach((s, idx) => {
+            pdf.pageBreak();
+            pdf.sectionHeading(`Scenario ${idx + 1}: ${s.title}`);
+            renderScenarioIntoPdf(pdf, s);
+          });
+        }
+      );
+    }
+
+    // ---------------------------------------------------------
+    // 10. CLIPBOARD & TOAST UTILITIES
+    // ---------------------------------------------------------
+    function copyRawText(text, successMsg) {
       const textarea = document.createElement('textarea');
       textarea.value = text;
       textarea.style.position = 'fixed';
@@ -1191,11 +1752,16 @@ Next Update: [Timestamp UTC]</pre>
       textarea.select();
       try {
         document.execCommand('copy');
-        showToast('Escalation template copied to clipboard');
+        showToast(successMsg || 'Copied to clipboard');
       } catch (err) {
-        showToast('Unable to copy template');
+        showToast('Unable to copy to clipboard');
       }
       document.body.removeChild(textarea);
+    }
+
+    function copyTemplate(elementId) {
+      const text = document.getElementById(elementId).textContent;
+      copyRawText(text, 'Escalation template copied to clipboard');
     }
 
     let toastTimer = null;
@@ -1208,11 +1774,11 @@ Next Update: [Timestamp UTC]</pre>
       toastTimer = setTimeout(() => {
         toast.classList.add('hidden');
         toast.classList.remove('flex');
-      }, 2600);
+      }, 2800);
     }
 
     // ---------------------------------------------------------
-    // 9. KEYBOARD SHORTCUTS & INITIALIZATION
+    // 11. KEYBOARD SHORTCUTS & INITIALIZATION
     // ---------------------------------------------------------
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && state.activeModalScenarioId) {
