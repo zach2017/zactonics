@@ -1,0 +1,1616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>School Store lab handbook</title>
+<meta name="claude:search" content="A single-page handbook for the School Store Kubernetes lab, written at a middle-school level with school and grocery store examples. It explains how Kubernetes and its control loop work, the key concepts, every kubectl, kind, docker and istioctl command the lab uses, and every script. It has a control loop simulator, a command finder and a script finder. Chalkboard and notebook look.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:wght@600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* School Store lab. Layout: a chalkboard hero with a live traffic demo, then a contents rail beside one reading column.
+     Light = notebook paper. Dark = the chalkboard itself. One accent: school-bus yellow. */
+  --paper: #F3F6F1; --card: #FFFFFF; --ink: #14241D; --muted: #52635A; --line: #D3DCD1;
+  --board: #1D4737; --chalk: #EEF4EC; --bus: #F0AE1B; --good: #1B7347; --bad: #B4371F; --link: #0E56A8;
+  --body: "Atkinson Hyperlegible", ui-sans-serif, system-ui, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0E1A15; --card: #16271F; --ink: #E6EEE4; --muted: #9FB2A7; --line: #2A4337;
+    --board: #08120E; --chalk: #E6EEE4; --bus: #F5BC3A; --good: #62CF98; --bad: #FF8F70; --link: #8FC2FF;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0E1A15; --card: #16271F; --ink: #E6EEE4; --muted: #9FB2A7; --line: #2A4337;
+  --board: #08120E; --chalk: #E6EEE4; --bus: #F5BC3A; --good: #62CF98; --bad: #FF8F70; --link: #8FC2FF;
+  color-scheme: dark;
+}
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--body); line-height: 1.6; }
+h1, h2, h3, h4 { text-wrap: balance; }
+:focus-visible { outline: 3px solid var(--bus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ---- shared pieces ---- */
+.skip-link { position: absolute; left: -999px; top: 0.5rem; background: var(--bus); color: #1B1300; padding: 0.4rem 0.8rem; border-radius: 0.4rem; font-weight: 700; }
+.skip-link:focus { left: 0.5rem; z-index: 10; }
+main a, .toc a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
+main :not(pre) > code, dialog :not(pre) > code { background: color-mix(in srgb, var(--bus) 24%, transparent); padding: 0.05em 0.3em; border-radius: 0.25em; font-size: 0.9em; overflow-wrap: anywhere; }
+.kicker { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); margin-bottom: 0.4rem; }
+.kicker::before { content: ""; display: inline-block; width: 1.5rem; height: 0.5rem; background: var(--bus); margin-right: 0.6rem; }
+.lead { font-size: 1.125rem; margin-top: 0.9rem; max-width: 68ch; }
+.prose-p { margin-top: 1rem; max-width: 68ch; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 0.6rem; padding: 1rem 1.25rem; }
+.like { margin-top: 0.5rem; color: var(--muted); }
+.like::before { content: "Like this: "; font-weight: 700; color: var(--ink); }
+.list { list-style: disc; padding-left: 1.3rem; margin-top: 0.3rem; }
+.list.numbered { list-style: decimal; }
+.rule { border-left: 3px solid var(--line); padding-left: 0.8rem; }
+
+/* ---- hero: the chalkboard ---- */
+.hero { background: var(--board); color: var(--chalk);
+  background-image: repeating-linear-gradient(to bottom, transparent 0 2.4rem, color-mix(in srgb, var(--chalk) 7%, transparent) 2.4rem calc(2.4rem + 1px)); }
+.marker { background: linear-gradient(transparent 62%, color-mix(in srgb, var(--bus) 85%, transparent) 62% 92%, transparent 92%); padding: 0 0.1em; }
+.board-card { border: 2px solid color-mix(in srgb, var(--chalk) 40%, transparent); border-radius: 0.8rem; padding: 1.25rem; background: color-mix(in srgb, var(--board) 82%, #000); }
+.chalk-btn { border: 1.5px solid var(--chalk); color: var(--chalk); border-radius: 999px; padding: 0.3rem 0.9rem; font-weight: 700; font-size: 0.9rem; }
+.chalk-btn:hover { background: color-mix(in srgb, var(--chalk) 18%, transparent); }
+.chalk-btn.danger { border-color: var(--bus); color: var(--bus); }
+#split { accent-color: var(--bus); }
+.lane { border: 1.5px dashed color-mix(in srgb, var(--chalk) 45%, transparent); border-radius: 0.6rem; padding: 0.75rem; min-width: 0; }
+.lane-name { font-weight: 700; }
+.lane-count { font-size: 0.85rem; opacity: 0.85; margin-top: 0.4rem; }
+.tag { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--bus); margin-left: 0.3rem; }
+.dots { display: flex; flex-wrap: wrap; gap: 0.35rem; min-height: 3.2rem; margin-top: 0.5rem; align-content: flex-start; }
+.dot { width: 0.9rem; height: 0.9rem; border-radius: 50%; background: var(--chalk); }
+.dot.new { background: var(--bus); }
+.yaml { background: rgba(0, 0, 0, 0.32); border-radius: 0.6rem; padding: 0.75rem; font-size: 0.78rem; line-height: 1.45; overflow-x: auto; white-space: pre; min-width: 0; }
+
+/* ---- contents rail ---- */
+.toc { padding: 1.5rem 0 0.5rem; align-self: start; }
+@media (min-width: 1024px) { .toc { position: sticky; top: 0; padding-top: 2rem; } }
+.toc a { color: var(--ink); text-decoration: none; display: inline-block; padding: 0.1rem 0; }
+.toc a:hover { text-decoration: underline; }
+.toc a[aria-current="true"] { font-weight: 700; box-shadow: inset 0 -0.45em 0 color-mix(in srgb, var(--bus) 55%, transparent); }
+.progress { height: 0.5rem; background: var(--line); border-radius: 999px; margin-top: 0.4rem; overflow: hidden; }
+#progress-bar { height: 100%; width: 0; background: var(--good); transition: width 0.3s; }
+
+/* ---- step cards: notebook pages with a yellow margin line ---- */
+.step { background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--bus); border-radius: 0.6rem; padding: 1rem 1.25rem; min-width: 0; }
+.step.is-done { border-left-color: var(--good); }
+.done-label { display: inline-flex; align-items: center; gap: 0.45rem; cursor: pointer; }
+.done-box { width: 1.1rem; height: 1.1rem; accent-color: var(--good); }
+.cmd { position: relative; margin-top: 0.75rem; }
+.cmd pre { background: var(--board); color: var(--chalk); border-radius: 0.5rem; padding: 0.8rem 5.2rem 0.8rem 0.9rem; overflow-x: auto; font-size: 0.85rem; line-height: 1.5; }
+.copy-btn { position: absolute; top: 0.45rem; right: 0.45rem; border: 1px solid color-mix(in srgb, var(--chalk) 60%, transparent); color: var(--chalk); background: var(--board); border-radius: 0.35rem; padding: 0.1rem 0.55rem; font-size: 0.78rem; font-weight: 700; }
+.copy-btn:hover { background: color-mix(in srgb, var(--chalk) 18%, var(--board)); }
+.more-btn { border: 1.5px solid var(--ink); border-radius: 999px; padding: 0.25rem 0.9rem; font-weight: 700; font-size: 0.9rem; }
+.more-btn:hover { background: var(--bus); color: #1B1300; border-color: var(--bus); }
+.action-btn { background: var(--ink); color: var(--paper); border-radius: 999px; padding: 0.5rem 1.2rem; font-weight: 700; }
+.action-btn:hover { background: var(--good); color: #fff; }
+
+/* ---- tables ---- */
+.table-wrap { overflow-x: auto; margin-top: 1rem; }
+.table-wrap table { width: 100%; min-width: 38rem; border-collapse: collapse; font-size: 0.95rem; }
+.table-wrap th { text-align: left; font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; padding: 0.5rem 0.75rem 0.5rem 0; border-bottom: 2px solid var(--ink); white-space: nowrap; }
+.table-wrap td { padding: 0.55rem 0.75rem 0.55rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+
+/* ---- demos, quiz, dialog ---- */
+.demo { background: var(--card); border: 2px solid var(--ink); border-radius: 0.8rem; padding: 1.25rem; }
+.room { border: 1.5px solid var(--line); border-radius: 0.6rem; padding: 0.75rem; background: var(--paper); min-width: 0; }
+.room.win { border-color: var(--bus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bus) 45%, transparent); }
+.verdict.ok { color: var(--good); }
+.verdict.no { color: var(--bad); }
+.field { width: 100%; padding: 0.3rem 0.5rem; border: 1px solid var(--line); border-radius: 0.4rem; background: var(--card); color: var(--ink); }
+.answer { display: flex; gap: 0.6rem; align-items: baseline; padding: 0.35rem 0.6rem; margin-top: 0.3rem; border: 1.5px solid transparent; border-radius: 0.45rem; cursor: pointer; }
+.answer:hover { background: color-mix(in srgb, var(--bus) 14%, transparent); }
+.answer.right { border-color: var(--good); }
+.answer.wrong { border-color: var(--bad); }
+.feedback.good { color: var(--good); font-weight: 700; }
+.feedback.bad { color: var(--bad); font-weight: 700; }
+#more-dialog { max-width: min(40rem, 92vw); border: 2px solid var(--ink); border-radius: 0.8rem; padding: 1.25rem 1.5rem; background: var(--card); color: var(--ink); }
+#more-dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
+details.card > summary { list-style-position: outside; }
+
+/* ---- handbook only: the control loop simulator ---- */
+.pods { display: flex; flex-wrap: wrap; gap: 0.6rem; min-height: 4.4rem; align-content: flex-start; }
+.pod { border: 2px solid var(--chalk); border-radius: 0.6rem; padding: 0.45rem 0.7rem; min-width: 0; }
+.pod.starting { border-style: dashed; border-color: var(--bus); }
+.pod-name { display: block; font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.8rem; overflow-wrap: anywhere; }
+.pod-state { display: block; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.85; }
+.pod.starting .pod-state { color: var(--bus); opacity: 1; }
+.phase-chip { border: 1.5px solid color-mix(in srgb, var(--chalk) 45%, transparent); border-radius: 999px; padding: 0.15rem 0.9rem; font-weight: 700; font-size: 0.9rem; opacity: 0.6; }
+.phase-chip.on { background: var(--bus); border-color: var(--bus); color: #1B1300; opacity: 1; }
+.sim-log { list-style: none; padding: 0; opacity: 0.9; }
+.sim-log li { padding: 0.1rem 0; }
+.sim-log li:first-child { font-weight: 700; }
+
+/* ---- handbook only: finders and small pieces ---- */
+.tool-btn { border: 1.5px solid var(--ink); border-radius: 999px; padding: 0.2rem 0.85rem; font-weight: 700; font-size: 0.9rem; }
+.tool-btn[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.kind { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.kind-change { color: var(--bad); }
+.kind-look { color: var(--good); }
+.piece { border: 1px solid var(--line); border-left: 4px solid var(--bus); border-radius: 0.5rem; background: var(--card); padding: 0.5rem 0.75rem; max-width: 16rem; }
+.use { display: block; margin-bottom: 0.3rem; }
+#cmd-table td:nth-child(2) code { overflow-wrap: anywhere; }
+#cmd-table { min-width: 52rem; }
+tr[hidden] { display: none; }
+
+</style>
+<style>
+/* Tailwind CSS 3.4.17: only the utility classes this page uses, compiled into the file so it works with no network.
+   If you add a class that is not listed below, add its rule here too, or rebuild with:
+   npx tailwindcss@3.4.17 --content handbook.html -o tailwind.css */
+*, ::before, ::after {
+  --tw-border-spacing-x: 0;
+  --tw-border-spacing-y: 0;
+  --tw-translate-x: 0;
+  --tw-translate-y: 0;
+  --tw-rotate: 0;
+  --tw-skew-x: 0;
+  --tw-skew-y: 0;
+  --tw-scale-x: 1;
+  --tw-scale-y: 1;
+  --tw-pan-x:  ;
+  --tw-pan-y:  ;
+  --tw-pinch-zoom:  ;
+  --tw-scroll-snap-strictness: proximity;
+  --tw-gradient-from-position:  ;
+  --tw-gradient-via-position:  ;
+  --tw-gradient-to-position:  ;
+  --tw-ordinal:  ;
+  --tw-slashed-zero:  ;
+  --tw-numeric-figure:  ;
+  --tw-numeric-spacing:  ;
+  --tw-numeric-fraction:  ;
+  --tw-ring-inset:  ;
+  --tw-ring-offset-width: 0px;
+  --tw-ring-offset-color: #fff;
+  --tw-ring-color: rgb(59 130 246 / 0.5);
+  --tw-ring-offset-shadow: 0 0 #0000;
+  --tw-ring-shadow: 0 0 #0000;
+  --tw-shadow: 0 0 #0000;
+  --tw-shadow-colored: 0 0 #0000;
+  --tw-blur:  ;
+  --tw-brightness:  ;
+  --tw-contrast:  ;
+  --tw-grayscale:  ;
+  --tw-hue-rotate:  ;
+  --tw-invert:  ;
+  --tw-saturate:  ;
+  --tw-sepia:  ;
+  --tw-drop-shadow:  ;
+  --tw-backdrop-blur:  ;
+  --tw-backdrop-brightness:  ;
+  --tw-backdrop-contrast:  ;
+  --tw-backdrop-grayscale:  ;
+  --tw-backdrop-hue-rotate:  ;
+  --tw-backdrop-invert:  ;
+  --tw-backdrop-opacity:  ;
+  --tw-backdrop-saturate:  ;
+  --tw-backdrop-sepia:  ;
+  --tw-contain-size:  ;
+  --tw-contain-layout:  ;
+  --tw-contain-paint:  ;
+  --tw-contain-style:  ;
+}
+
+::backdrop {
+  --tw-border-spacing-x: 0;
+  --tw-border-spacing-y: 0;
+  --tw-translate-x: 0;
+  --tw-translate-y: 0;
+  --tw-rotate: 0;
+  --tw-skew-x: 0;
+  --tw-skew-y: 0;
+  --tw-scale-x: 1;
+  --tw-scale-y: 1;
+  --tw-pan-x:  ;
+  --tw-pan-y:  ;
+  --tw-pinch-zoom:  ;
+  --tw-scroll-snap-strictness: proximity;
+  --tw-gradient-from-position:  ;
+  --tw-gradient-via-position:  ;
+  --tw-gradient-to-position:  ;
+  --tw-ordinal:  ;
+  --tw-slashed-zero:  ;
+  --tw-numeric-figure:  ;
+  --tw-numeric-spacing:  ;
+  --tw-numeric-fraction:  ;
+  --tw-ring-inset:  ;
+  --tw-ring-offset-width: 0px;
+  --tw-ring-offset-color: #fff;
+  --tw-ring-color: rgb(59 130 246 / 0.5);
+  --tw-ring-offset-shadow: 0 0 #0000;
+  --tw-ring-shadow: 0 0 #0000;
+  --tw-shadow: 0 0 #0000;
+  --tw-shadow-colored: 0 0 #0000;
+  --tw-blur:  ;
+  --tw-brightness:  ;
+  --tw-contrast:  ;
+  --tw-grayscale:  ;
+  --tw-hue-rotate:  ;
+  --tw-invert:  ;
+  --tw-saturate:  ;
+  --tw-sepia:  ;
+  --tw-drop-shadow:  ;
+  --tw-backdrop-blur:  ;
+  --tw-backdrop-brightness:  ;
+  --tw-backdrop-contrast:  ;
+  --tw-backdrop-grayscale:  ;
+  --tw-backdrop-hue-rotate:  ;
+  --tw-backdrop-invert:  ;
+  --tw-backdrop-opacity:  ;
+  --tw-backdrop-saturate:  ;
+  --tw-backdrop-sepia:  ;
+  --tw-contain-size:  ;
+  --tw-contain-layout:  ;
+  --tw-contain-paint:  ;
+  --tw-contain-style:  ;
+}
+
+/*
+! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com
+*/
+
+/*
+1. Prevent padding and border from affecting element width. (https://github.com/mozdevs/cssremedy/issues/4)
+2. Allow adding a border to an element by just adding a border-width. (https://github.com/tailwindcss/tailwindcss/pull/116)
+*/
+
+*,
+::before,
+::after {
+  box-sizing: border-box;
+  /* 1 */
+  border-width: 0;
+  /* 2 */
+  border-style: solid;
+  /* 2 */
+  border-color: #e5e7eb;
+  /* 2 */
+}
+
+::before,
+::after {
+  --tw-content: '';
+}
+
+/*
+1. Use a consistent sensible line-height in all browsers.
+2. Prevent adjustments of font size after orientation changes in iOS.
+3. Use a more readable tab size.
+4. Use the user's configured `sans` font-family by default.
+5. Use the user's configured `sans` font-feature-settings by default.
+6. Use the user's configured `sans` font-variation-settings by default.
+7. Disable tap highlights on iOS
+*/
+
+html,
+:host {
+  line-height: 1.5;
+  /* 1 */
+  -webkit-text-size-adjust: 100%;
+  /* 2 */
+  -moz-tab-size: 4;
+  /* 3 */
+  -o-tab-size: 4;
+     tab-size: 4;
+  /* 3 */
+  font-family: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  /* 4 */
+  font-feature-settings: normal;
+  /* 5 */
+  font-variation-settings: normal;
+  /* 6 */
+  -webkit-tap-highlight-color: transparent;
+  /* 7 */
+}
+
+/*
+1. Remove the margin in all browsers.
+2. Inherit line-height from `html` so users can set them as a class directly on the `html` element.
+*/
+
+body {
+  margin: 0;
+  /* 1 */
+  line-height: inherit;
+  /* 2 */
+}
+
+/*
+1. Add the correct height in Firefox.
+2. Correct the inheritance of border color in Firefox. (https://bugzilla.mozilla.org/show_bug.cgi?id=190655)
+3. Ensure horizontal rules are visible by default.
+*/
+
+hr {
+  height: 0;
+  /* 1 */
+  color: inherit;
+  /* 2 */
+  border-top-width: 1px;
+  /* 3 */
+}
+
+/*
+Add the correct text decoration in Chrome, Edge, and Safari.
+*/
+
+abbr:where([title]) {
+  -webkit-text-decoration: underline dotted;
+          text-decoration: underline dotted;
+}
+
+/*
+Remove the default font size and weight for headings.
+*/
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+/*
+Reset links to optimize for opt-in styling instead of opt-out.
+*/
+
+a {
+  color: inherit;
+  text-decoration: inherit;
+}
+
+/*
+Add the correct font weight in Edge and Safari.
+*/
+
+b,
+strong {
+  font-weight: bolder;
+}
+
+/*
+1. Use the user's configured `mono` font-family by default.
+2. Use the user's configured `mono` font-feature-settings by default.
+3. Use the user's configured `mono` font-variation-settings by default.
+4. Correct the odd `em` font sizing in all browsers.
+*/
+
+code,
+kbd,
+samp,
+pre {
+  font-family: JetBrains Mono, ui-monospace, Menlo, monospace;
+  /* 1 */
+  font-feature-settings: normal;
+  /* 2 */
+  font-variation-settings: normal;
+  /* 3 */
+  font-size: 1em;
+  /* 4 */
+}
+
+/*
+Add the correct font size in all browsers.
+*/
+
+small {
+  font-size: 80%;
+}
+
+/*
+Prevent `sub` and `sup` elements from affecting the line height in all browsers.
+*/
+
+sub,
+sup {
+  font-size: 75%;
+  line-height: 0;
+  position: relative;
+  vertical-align: baseline;
+}
+
+sub {
+  bottom: -0.25em;
+}
+
+sup {
+  top: -0.5em;
+}
+
+/*
+1. Remove text indentation from table contents in Chrome and Safari. (https://bugs.chromium.org/p/chromium/issues/detail?id=999088, https://bugs.webkit.org/show_bug.cgi?id=201297)
+2. Correct table border color inheritance in all Chrome and Safari. (https://bugs.chromium.org/p/chromium/issues/detail?id=935729, https://bugs.webkit.org/show_bug.cgi?id=195016)
+3. Remove gaps between table borders by default.
+*/
+
+table {
+  text-indent: 0;
+  /* 1 */
+  border-color: inherit;
+  /* 2 */
+  border-collapse: collapse;
+  /* 3 */
+}
+
+/*
+1. Change the font styles in all browsers.
+2. Remove the margin in Firefox and Safari.
+3. Remove default padding in all browsers.
+*/
+
+button,
+input,
+optgroup,
+select,
+textarea {
+  font-family: inherit;
+  /* 1 */
+  font-feature-settings: inherit;
+  /* 1 */
+  font-variation-settings: inherit;
+  /* 1 */
+  font-size: 100%;
+  /* 1 */
+  font-weight: inherit;
+  /* 1 */
+  line-height: inherit;
+  /* 1 */
+  letter-spacing: inherit;
+  /* 1 */
+  color: inherit;
+  /* 1 */
+  margin: 0;
+  /* 2 */
+  padding: 0;
+  /* 3 */
+}
+
+/*
+Remove the inheritance of text transform in Edge and Firefox.
+*/
+
+button,
+select {
+  text-transform: none;
+}
+
+/*
+1. Correct the inability to style clickable types in iOS and Safari.
+2. Remove default button styles.
+*/
+
+button,
+input:where([type='button']),
+input:where([type='reset']),
+input:where([type='submit']) {
+  -webkit-appearance: button;
+  /* 1 */
+  background-color: transparent;
+  /* 2 */
+  background-image: none;
+  /* 2 */
+}
+
+/*
+Use the modern Firefox focus style for all focusable elements.
+*/
+
+:-moz-focusring {
+  outline: auto;
+}
+
+/*
+Remove the additional `:invalid` styles in Firefox. (https://github.com/mozilla/gecko-dev/blob/2f9eacd9d3d995c937b4251a5557d95d494c9be1/layout/style/res/forms.css#L728-L737)
+*/
+
+:-moz-ui-invalid {
+  box-shadow: none;
+}
+
+/*
+Add the correct vertical alignment in Chrome and Firefox.
+*/
+
+progress {
+  vertical-align: baseline;
+}
+
+/*
+Correct the cursor style of increment and decrement buttons in Safari.
+*/
+
+::-webkit-inner-spin-button,
+::-webkit-outer-spin-button {
+  height: auto;
+}
+
+/*
+1. Correct the odd appearance in Chrome and Safari.
+2. Correct the outline style in Safari.
+*/
+
+[type='search'] {
+  -webkit-appearance: textfield;
+  /* 1 */
+  outline-offset: -2px;
+  /* 2 */
+}
+
+/*
+Remove the inner padding in Chrome and Safari on macOS.
+*/
+
+::-webkit-search-decoration {
+  -webkit-appearance: none;
+}
+
+/*
+1. Correct the inability to style clickable types in iOS and Safari.
+2. Change font properties to `inherit` in Safari.
+*/
+
+::-webkit-file-upload-button {
+  -webkit-appearance: button;
+  /* 1 */
+  font: inherit;
+  /* 2 */
+}
+
+/*
+Add the correct display in Chrome and Safari.
+*/
+
+summary {
+  display: list-item;
+}
+
+/*
+Removes the default spacing and border for appropriate elements.
+*/
+
+blockquote,
+dl,
+dd,
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+hr,
+figure,
+p,
+pre {
+  margin: 0;
+}
+
+fieldset {
+  margin: 0;
+  padding: 0;
+}
+
+legend {
+  padding: 0;
+}
+
+ol,
+ul,
+menu {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/*
+Reset default styling for dialogs.
+*/
+
+dialog {
+  padding: 0;
+}
+
+/*
+Prevent resizing textareas horizontally by default.
+*/
+
+textarea {
+  resize: vertical;
+}
+
+/*
+1. Reset the default placeholder opacity in Firefox. (https://github.com/tailwindlabs/tailwindcss/issues/3300)
+2. Set the default placeholder color to the user's configured gray 400 color.
+*/
+
+input::-moz-placeholder, textarea::-moz-placeholder {
+  opacity: 1;
+  /* 1 */
+  color: #9ca3af;
+  /* 2 */
+}
+
+input::placeholder,
+textarea::placeholder {
+  opacity: 1;
+  /* 1 */
+  color: #9ca3af;
+  /* 2 */
+}
+
+/*
+Set the default cursor for buttons.
+*/
+
+button,
+[role="button"] {
+  cursor: pointer;
+}
+
+/*
+Make sure disabled buttons don't get the pointer cursor.
+*/
+
+:disabled {
+  cursor: default;
+}
+
+/*
+1. Make replaced elements `display: block` by default. (https://github.com/mozdevs/cssremedy/issues/14)
+2. Add `vertical-align: middle` to align replaced elements more sensibly by default. (https://github.com/jensimmons/cssremedy/issues/14#issuecomment-634934210)
+   This can trigger a poorly considered lint error in some tools but is included by design.
+*/
+
+img,
+svg,
+video,
+canvas,
+audio,
+iframe,
+embed,
+object {
+  display: block;
+  /* 1 */
+  vertical-align: middle;
+  /* 2 */
+}
+
+/*
+Constrain images and videos to the parent width and preserve their intrinsic aspect ratio. (https://github.com/mozdevs/cssremedy/issues/14)
+*/
+
+img,
+video {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Make elements with the HTML hidden attribute stay hidden by default */
+
+[hidden]:where(:not([hidden="until-found"])) {
+  display: none;
+}
+
+.container {
+  width: 100%;
+}
+
+@media (min-width: 640px) {
+  .container {
+    max-width: 640px;
+  }
+}
+
+@media (min-width: 768px) {
+  .container {
+    max-width: 768px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .container {
+    max-width: 1024px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .container {
+    max-width: 1280px;
+  }
+}
+
+@media (min-width: 1536px) {
+  .container {
+    max-width: 1536px;
+  }
+}
+
+.collapse {
+  visibility: collapse;
+}
+
+.fixed {
+  position: fixed;
+}
+
+.absolute {
+  position: absolute;
+}
+
+.relative {
+  position: relative;
+}
+
+.sticky {
+  position: sticky;
+}
+
+.mx-auto {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.mt-1 {
+  margin-top: 0.25rem;
+}
+
+.mt-10 {
+  margin-top: 2.5rem;
+}
+
+.mt-2 {
+  margin-top: 0.5rem;
+}
+
+.mt-3 {
+  margin-top: 0.75rem;
+}
+
+.mt-4 {
+  margin-top: 1rem;
+}
+
+.mt-5 {
+  margin-top: 1.25rem;
+}
+
+.mt-6 {
+  margin-top: 1.5rem;
+}
+
+.mt-8 {
+  margin-top: 2rem;
+}
+
+.block {
+  display: block;
+}
+
+.flex {
+  display: flex;
+}
+
+.table {
+  display: table;
+}
+
+.grid {
+  display: grid;
+}
+
+.contents {
+  display: contents;
+}
+
+.hidden {
+  display: none;
+}
+
+.min-h-\[1\.6rem\] {
+  min-height: 1.6rem;
+}
+
+.min-w-0 {
+  min-width: 0px;
+}
+
+.max-w-2xl {
+  max-width: 42rem;
+}
+
+.max-w-3xl {
+  max-width: 48rem;
+}
+
+.max-w-6xl {
+  max-width: 72rem;
+}
+
+.max-w-xl {
+  max-width: 36rem;
+}
+
+.grow {
+  flex-grow: 1;
+}
+
+.border-collapse {
+  border-collapse: collapse;
+}
+
+.cursor-pointer {
+  cursor: pointer;
+}
+
+.scroll-mt-6 {
+  scroll-margin-top: 1.5rem;
+}
+
+.flex-wrap {
+  flex-wrap: wrap;
+}
+
+.items-end {
+  align-items: flex-end;
+}
+
+.items-center {
+  align-items: center;
+}
+
+.gap-2 {
+  gap: 0.5rem;
+}
+
+.gap-3 {
+  gap: 0.75rem;
+}
+
+.gap-5 {
+  gap: 1.25rem;
+}
+
+.gap-6 {
+  gap: 1.5rem;
+}
+
+.gap-x-4 {
+  -moz-column-gap: 1rem;
+       column-gap: 1rem;
+}
+
+.gap-y-1 {
+  row-gap: 0.25rem;
+}
+
+.space-y-1 > :not([hidden]) ~ :not([hidden]) {
+  --tw-space-y-reverse: 0;
+  margin-top: calc(0.25rem * calc(1 - var(--tw-space-y-reverse)));
+  margin-bottom: calc(0.25rem * var(--tw-space-y-reverse));
+}
+
+.space-y-2 > :not([hidden]) ~ :not([hidden]) {
+  --tw-space-y-reverse: 0;
+  margin-top: calc(0.5rem * calc(1 - var(--tw-space-y-reverse)));
+  margin-bottom: calc(0.5rem * var(--tw-space-y-reverse));
+}
+
+.space-y-3 > :not([hidden]) ~ :not([hidden]) {
+  --tw-space-y-reverse: 0;
+  margin-top: calc(0.75rem * calc(1 - var(--tw-space-y-reverse)));
+  margin-bottom: calc(0.75rem * var(--tw-space-y-reverse));
+}
+
+.text-wrap {
+  text-wrap: wrap;
+}
+
+.border {
+  border-width: 1px;
+}
+
+.border-t {
+  border-top-width: 1px;
+}
+
+.border-line {
+  border-color: var(--line);
+}
+
+.px-4 {
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+
+.py-10 {
+  padding-top: 2.5rem;
+  padding-bottom: 2.5rem;
+}
+
+.py-12 {
+  padding-top: 3rem;
+  padding-bottom: 3rem;
+}
+
+.font-display {
+  font-family: Bricolage Grotesque, ui-sans-serif, system-ui, sans-serif;
+}
+
+.font-mono {
+  font-family: JetBrains Mono, ui-monospace, Menlo, monospace;
+}
+
+.text-2xl {
+  font-size: 1.5rem;
+  line-height: 2rem;
+}
+
+.text-3xl {
+  font-size: 1.875rem;
+  line-height: 2.25rem;
+}
+
+.text-4xl {
+  font-size: 2.25rem;
+  line-height: 2.5rem;
+}
+
+.text-5xl {
+  font-size: 3rem;
+  line-height: 1;
+}
+
+.text-lg {
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+}
+
+.text-sm {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.text-xl {
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+}
+
+.text-xs {
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+.font-bold {
+  font-weight: 700;
+}
+
+.font-extrabold {
+  font-weight: 800;
+}
+
+.uppercase {
+  text-transform: uppercase;
+}
+
+.leading-none {
+  line-height: 1;
+}
+
+.tracking-widest {
+  letter-spacing: 0.1em;
+}
+
+.text-muted {
+  color: var(--muted);
+}
+
+.underline {
+  text-decoration-line: underline;
+}
+
+.opacity-80 {
+  opacity: 0.8;
+}
+
+.opacity-90 {
+  opacity: 0.9;
+}
+
+.outline {
+  outline-style: solid;
+}
+
+.filter {
+  filter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow);
+}
+
+.transition {
+  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, -webkit-backdrop-filter;
+  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;
+  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter, -webkit-backdrop-filter;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  transition-duration: 150ms;
+}
+
+@media (min-width: 640px) {
+  .sm\:py-14 {
+    padding-top: 3.5rem;
+    padding-bottom: 3.5rem;
+  }
+
+  .sm\:text-4xl {
+    font-size: 2.25rem;
+    line-height: 2.5rem;
+  }
+
+  .sm\:text-6xl {
+    font-size: 3.75rem;
+    line-height: 1;
+  }
+}
+
+@media (min-width: 768px) {
+  .md\:grid-cols-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .md\:grid-cols-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .md\:grid-cols-\[minmax\(0\2c 15rem\)_minmax\(0\2c 1fr\)\] {
+    grid-template-columns: minmax(0,15rem) minmax(0,1fr);
+  }
+}
+
+@media (min-width: 1024px) {
+  .lg\:block {
+    display: block;
+  }
+
+  .lg\:grid {
+    display: grid;
+  }
+
+  .lg\:grid-cols-\[13\.5rem_minmax\(0\2c 1fr\)\] {
+    grid-template-columns: 13.5rem minmax(0,1fr);
+  }
+
+  .lg\:gap-10 {
+    gap: 2.5rem;
+  }
+
+  .lg\:space-y-1 > :not([hidden]) ~ :not([hidden]) {
+    --tw-space-y-reverse: 0;
+    margin-top: calc(0.25rem * calc(1 - var(--tw-space-y-reverse)));
+    margin-bottom: calc(0.25rem * var(--tw-space-y-reverse));
+  }
+}
+
+</style>
+</head>
+<body>
+<a href="#main" class="skip-link">Skip to the handbook</a>
+
+<header class="hero">
+  <div class="mx-auto max-w-6xl px-4 py-10 sm:py-14">
+    <p class="font-mono text-sm uppercase tracking-widest opacity-80">The School Store lab handbook</p>
+    <h1 class="mt-3 max-w-3xl font-display text-4xl font-extrabold leading-none sm:text-6xl">You say what you want. Kubernetes keeps <span class="marker">checking</span>.</h1>
+    <p class="mt-5 max-w-2xl text-lg opacity-90">Everything about this lab in one page: how Kubernetes works, every command and every script, explained with a school and a grocery store.</p>
+    <p class="mt-4 font-mono text-sm opacity-80">64 commands explained &middot; 63 scripts &middot; 34 key words</p>
+
+    <div class="board-card mt-8" id="simulator">
+      <h2 class="font-display text-2xl font-extrabold">Watch the control loop</h2>
+      <p class="mt-1 max-w-2xl text-sm opacity-90">This is a pretend store manager with one job: keep the right number of School Store pods running. It looks, compares and acts, over and over. Change the wish or break a pod, and watch what it does.</p>
+      <div class="mt-5 grid gap-5 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
+        <div>
+          <p class="text-sm font-bold">The wish (desired state)</p>
+          <div class="mt-2 flex items-center gap-3">
+            <button type="button" class="chalk-btn" id="sim-less" aria-label="Wish for one pod fewer">&minus;</button>
+            <p class="font-display text-5xl font-extrabold" id="sim-desired" aria-live="polite">2</p>
+            <button type="button" class="chalk-btn" id="sim-more" aria-label="Wish for one pod more">+</button>
+            <p class="text-sm opacity-90">pods, please</p>
+          </div>
+          <div class="mt-4 flex flex-wrap gap-2">
+            <button type="button" class="chalk-btn danger" id="sim-crash">Crash a pod</button>
+            <button type="button" class="chalk-btn" id="sim-step">Step once</button>
+            <button type="button" class="chalk-btn" id="sim-toggle">Pause the loop</button>
+          </div>
+        </div>
+        <div class="min-w-0">
+          <p class="text-sm font-bold">What is really running (actual state)</p>
+          <div class="pods mt-2" id="sim-pods"></div>
+        </div>
+      </div>
+      <div class="mt-5 flex flex-wrap gap-2" aria-hidden="true">
+        <span class="phase-chip">1 Look</span><span class="phase-chip">2 Compare</span><span class="phase-chip">3 Act</span>
+      </div>
+      <p class="mt-3 min-h-[1.6rem] font-bold" id="sim-message"></p>
+      <p class="mt-4 text-sm font-bold">What changed</p>
+      <ul class="sim-log mt-1 text-sm" id="sim-log" role="log" aria-label="What the loop changed"><li>Two pods are running. All is calm.</li></ul>
+    </div>
+  </div>
+</header>
+
+<div class="mx-auto max-w-6xl px-4 lg:grid lg:grid-cols-[13.5rem_minmax(0,1fr)] lg:gap-10">
+  <nav class="toc" aria-label="Contents">
+    <p class="font-mono text-xs uppercase tracking-widest text-muted">Contents</p>
+    <ul class="mt-2 flex flex-wrap gap-x-4 gap-y-1 lg:block lg:space-y-1">
+      <li><a href="#about" data-jump="about">What this lab is</a></li>
+      <li><a href="#loop" data-jump="loop">How Kubernetes works</a></li>
+      <li><a href="#concepts" data-jump="concepts">Key concepts</a></li>
+      <li><a href="#anatomy" data-jump="anatomy">Reading a command</a></li>
+      <li><a href="#commands" data-jump="commands">Every command</a></li>
+      <li><a href="#scripts" data-jump="scripts">Every script</a></li>
+      <li><a href="#yaml" data-jump="yaml">The YAML files</a></li>
+      <li><a href="#security" data-jump="security">Security</a></li>
+      <li><a href="#support" data-jump="support">Support guide</a></li>
+      <li><a href="#practices" data-jump="practices">Best practices</a></li>
+      <li><a href="#trouble" data-jump="trouble">Troubleshooting</a></li>
+      <li><a href="#references" data-jump="references">References</a></li>
+    </ul>
+  </nav>
+
+  <main id="main">
+    
+<section id="about" class="scroll-mt-6 border-t border-line py-12">
+  <p class="kicker">Start here</p>
+  <h2 class="font-display text-3xl font-extrabold sm:text-4xl">What this lab is</h2>
+  
+  <p class="lead">This lab is a small, safe copy of what real teams do with Kubernetes every week. Everything runs on your own laptop, inside Docker, so nothing you do can hurt a real system.</p><p class="prose-p">You build a tiny cluster, put a tiny Java app on it, and then practice four jobs: <strong>placing</strong> the app on the right machines, <strong>upgrading</strong> it without an outage, <strong>going back</strong> when an upgrade is bad, and <strong>locking it down</strong> so it is safe.</p><p class="prose-p">Every job is one short shell script. Each script says in its first lines what its one task is. The idea is that you read the script, run it, and see for yourself what the command inside it does.</p>
+  <h3 class="mt-10 font-display text-2xl font-extrabold">The story in six chapters</h3>
+  <div class="mt-4 grid gap-3 md:grid-cols-3"><div class="card"><p class="font-mono text-sm text-muted">1 &middot; Steps 01 to 05</p><p class="font-display text-xl font-extrabold">Build the school</p><p class="mt-1">Make a cluster with one office and three classrooms, hang signs on the doors, and hire the greeters (Istio).</p></div><div class="card"><p class="font-mono text-sm text-muted">2 &middot; Steps 06 to 10</p><p class="font-display text-xl font-extrabold">Open the store</p><p class="mt-1">Pack the app into three boxes (Java 17, 21, 25), start the Java 17 one, and open the front door.</p></div><div class="card"><p class="font-mono text-sm text-muted">3 &middot; Steps 11 to 17</p><p class="font-display text-xl font-extrabold">Upgrade twice</p><p class="mt-1">Bring in Java 21 beside Java 17, move shoppers over a few at a time, then do it again for Java 25.</p></div><div class="card"><p class="font-mono text-sm text-muted">4 &middot; Step 18</p><p class="font-display text-xl font-extrabold">Go back</p><p class="mt-1">Something is wrong with Java 25? One script sends every shopper back to Java 21 in seconds.</p></div><div class="card"><p class="font-mono text-sm text-muted">5 &middot; Steps 19 to 25</p><p class="font-display text-xl font-extrabold">Look after it</p><p class="mt-1">Change door signs, move the app to other rooms, empty a room for repairs, change a setting, undo a change.</p></div><div class="card"><p class="font-mono text-sm text-muted">6 &middot; Security lab</p><p class="font-display text-xl font-extrabold">Make it safe</p><p class="mt-1">Deploy a messy, unsafe app on purpose. Find its 11 problems with scanners and checks. Fix them one script at a time.</p></div></div>
+  <h3 class="mt-10 font-display text-2xl font-extrabold">What is in each folder</h3>
+  <div class="table-wrap"><table ><thead><tr><th>Folder</th><th>What is inside</th><th>Like this</th></tr></thead><tbody><tr><td><code>app/</code></td><td>The app itself: two small Java files and one Dockerfile.</td><td>The recipe and the kitchen.</td></tr><tr><td><code>k8s/</code></td><td>The YAML files that describe the cluster, the app and the traffic rules.</td><td>The wish lists you hand to the office.</td></tr><tr><td><code>scripts/</code></td><td>The main lab, steps 01 to 25.</td><td>The lesson plan, one lesson per page.</td></tr><tr><td><code>security/</code></td><td>The security lab: an unsafe app, scanners, 11 checks and 11 fixes.</td><td>The fire-safety course.</td></tr><tr><td><code>examples/</code></td><td>20 small example YAML files and a recipe for making your own.</td><td>A workbook of solved problems.</td></tr><tr><td><code>docs/</code></td><td>This handbook, the step-by-step tutorial page, and the Word guide.</td><td>The textbook.</td></tr><tr><td><code>generated/ and backups/</code></td><td>Appear when you run the lab: the exact YAML each script applied, and a copy of each thing before it was changed.</td><td>The carbon copies and the photocopies.</td></tr></tbody></table></div>
+  <h3 class="mt-10 font-display text-2xl font-extrabold">The shortest way in</h3>
+  <p class="prose-p">You need Docker (with about 8 GB of memory), kind, kubectl, istioctl and curl. Then:</p>
+  <div class="cmd"><pre><code>cd school-store-k8s-lab/scripts
+./01-check-tools.sh     # checks your tools, changes nothing
+./02-create-cluster.sh  # then keep going in number order</code></pre><button type="button" class="copy-btn" data-copy="cd school-store-k8s-lab/scripts
+./01-check-tools.sh     # checks your tools, changes nothing
+./02-create-cluster.sh  # then keep going in number order">Copy</button></div>
+  <p class="prose-p">Every script that changes the cluster first checks that kubectl points at the practice cluster, <code>kind-school</code>. If it points anywhere else, the script stops. That check is the lab's seat belt.</p>
+</section>
+    
+<section id="loop" class="scroll-mt-6 border-t border-line py-12">
+  <p class="kicker">Background</p>
+  <h2 class="font-display text-3xl font-extrabold sm:text-4xl">How Kubernetes works: the loop that never stops</h2>
+  
+  <p class="lead">Here is the single most important idea in Kubernetes. <strong>You do not tell it what to do. You tell it what you want.</strong></p><p class="prose-p">You say: &quot;I want 2 copies of the School Store running.&quot; Kubernetes writes that wish down. Then it runs a loop that never stops:</p>
+  <div class="mt-4 grid gap-3 md:grid-cols-3"><div class="card"><p class="font-mono text-sm text-muted">1</p><p class="font-display text-2xl font-extrabold">Look</p><p class="mt-1">What is really running right now?</p><p class="like">Count the cashiers at the registers.</p></div><div class="card"><p class="font-mono text-sm text-muted">2</p><p class="font-display text-2xl font-extrabold">Compare</p><p class="mt-1">Is that what was asked for?</p><p class="like">The schedule says 2. Are there 2?</p></div><div class="card"><p class="font-mono text-sm text-muted">3</p><p class="font-display text-2xl font-extrabold">Act</p><p class="mt-1">If not, fix one thing. Then look again.</p><p class="like">One is missing, so call one in.</p></div></div>
+  <p class="prose-p">Scroll to the top of this page to watch that loop run, and to break something and see it get fixed.</p>
+  <h3 class="mt-10 font-display text-2xl font-extrabold">Four words for it</h3>
+  <div class="table-wrap"><table ><thead><tr><th>Word</th><th>What it means</th><th>Like this</th></tr></thead><tbody><tr><td><strong>Desired state</strong></td><td>What you asked for. It is written in the <code>spec</code> part of every YAML file.</td><td>The schedule pinned to the wall.</td></tr><tr><td><strong>Actual state</strong></td><td>What is really there right now. Kubernetes writes it in the <code>status</code> part.</td><td>Who is really standing at the registers.</td></tr><tr><td><strong>Control loop</strong></td><td>Look, compare, act, repeat. Also called a reconcile loop.</td><td>The manager walking the floor with a checklist, all day.</td></tr><tr><td><strong>Controller</strong></td><td>A program that runs one control loop for one kind of thing.</td><td>One manager per department: one for cashiers, one for shelves.</td></tr></tbody></table></div>
+  <h3 class="mt-10 font-display text-2xl font-extrabold">Three pictures of the same idea</h3>
+  <div class="mt-4 grid gap-3 md:grid-cols-3"><div class="card"><p class="font-display text-xl font-extrabold">A thermostat</p><p class="mt-1">You set 70 degrees. It checks the room. Too cold? Heat on. Warm enough? Heat off. It never stops checking. (The Kubernetes documentation uses this same picture.)</p></div><div class="card"><p class="font-display text-xl font-extrabold">The school office</p><p class="mt-1">The timetable says two teachers on lunch duty. Every few minutes the office looks. One went home sick? The office sends a substitute. Nobody had to phone it in.</p></div><div class="card"><p class="font-display text-xl font-extrabold">The grocery store</p><p class="mt-1">The shelf label says 12 cans. A stocker walks by, counts 9, and brings 3. Tomorrow someone buys 4, and the stocker brings 4 more.</p></div></div>
+  <h3 class="mt-10 font-display text-2xl font-extrabold">Why the loop matters in this lab</h3>
+  <ul class="mt-3 space-y-3"><li class="rule"><strong>Self-healing.</strong> A pod crashes. Nobody runs a command. The loop notices one is missing and starts another. <span class="text-muted">Try it in the simulator at the top of this page.</span></li><li class="rule"><strong><code>kubectl apply</code> is a wish, not an order.</strong> It only changes the desired state. The loops do the work afterwards. That is why scripts then run <code>kubectl rollout status</code>: they wait and watch the loop finish. <span class="text-muted">You hand in a new schedule. The managers make it true.</span></li><li class="rule"><strong>Upgrades are just a new wish.</strong> Change the image in the Deployment and the loop walks from old pods to new pods, a few at a time. <span class="text-muted">Steps 21 and 24 use this: change one line, the loop moves the pods.</span></li><li class="rule"><strong>A drain is safe.</strong> <code>kubectl drain</code> removes pods from a node. The loop sees fewer pods than wished for and starts new ones on other nodes. <span class="text-muted">Step 22.</span></li><li class="rule"><strong>Things happen soon, not instantly.</strong> After a change there is a short wait while the loops catch up. That is normal. <span class="text-muted">The stocker needs a minute to fetch the cans.</span></li></ul>
+
+  <h3 class="mt-10 font-display text-2xl font-extrabold" id="parts">The people behind the scenes</h3>
+  <p class="prose-p">A cluster is a handful of programs, each with one job. Most of them are control loops.</p>
+  <div class="table-wrap"><table ><thead><tr><th>Part</th><th>Its job</th><th>In the school</th><th>Where it runs</th></tr></thead><tbody><tr><td><strong>kubectl</strong></td><td>Your remote control. It turns what you type into a message for the API server.</td><td>The form you hand in at the office window.</td><td>You</td></tr><tr><td><strong>API server</strong></td><td>The only door into the cluster. Everything talks through it. It checks every request: is it valid, and are you allowed?</td><td>The front desk of the school office.</td><td>Control plane</td></tr><tr><td><strong>etcd</strong></td><td>The record book. Every wish (desired state) and every fact (actual state) is stored here.</td><td>The filing cabinet behind the front desk.</td><td>Control plane</td></tr><tr><td><strong>Controller manager</strong></td><td>A room full of controllers. Each one runs a control loop for one kind of thing: Deployments, ReplicaSets, Jobs, and more.</td><td>The clerks, each with one checklist.</td><td>Control plane</td></tr><tr><td><strong>Scheduler</strong></td><td>Picks a node for every new pod. This is where node affinity is read.</td><td>The person who assigns rooms and reads the door signs.</td><td>Control plane</td></tr><tr><td><strong>kubelet</strong></td><td>One on every node. It starts the containers of the pods given to its node and reports how they are doing.</td><td>The teacher in each classroom who takes attendance.</td><td>Every node</td></tr><tr><td><strong>Container runtime</strong></td><td>The part that actually unpacks an image and runs it (in kind this is containerd).</td><td>The hands that open the box.</td><td>Every node</td></tr><tr><td><strong>Network plugin and kube-proxy</strong></td><td>Give every pod an address and make Service names lead to pods. In kind this is kindnet, which also enforces NetworkPolicies.</td><td>The hallways and the signs on the walls.</td><td>Every node</td></tr><tr><td><strong>istiod</strong></td><td>Istio's own controller. It watches your traffic rules and tells every sidecar and gateway what to do.</td><td>The head greeter who briefs the others.</td><td>Added by step 04</td></tr><tr><td><strong>Sidecar and ingress gateway</strong></td><td>Small proxies that carry the traffic: one beside every app pod, and one at the front door.</td><td>A helper beside every cashier, and the doorman.</td><td>Added by steps 04 and 05</td></tr></tbody></table></div>
+
+  <h3 class="mt-10 font-display text-2xl font-extrabold" id="journey">What happens when a script runs <code>kubectl apply</code></h3>
+  <p class="prose-p">Step 08 applies one file. Here is everything that file sets in motion. Nobody is in charge of the whole chain: each part only watches for its own kind of work.</p>
+  <ol class="journey mt-4 space-y-3"><li class="step"><p><span class="font-mono text-sm text-muted">1</span> <strong class="font-display text-lg">You hand in a wish</strong></p><p class="mt-1"><code>kubectl apply</code> sends the YAML file to the API server.</p><p class="like">You hand a form through the office window.</p></li><li class="step"><p><span class="font-mono text-sm text-muted">2</span> <strong class="font-display text-lg">The front desk checks it</strong></p><p class="mt-1">Is the YAML valid? Are you allowed? Do the namespace's safety rules allow it? (Pod Security checks happen here, and Istio adds the sidecar here.) Then it is saved in etcd.</p><p class="like">The clerk stamps the form and files it.</p></li><li class="step"><p><span class="font-mono text-sm text-muted">3</span> <strong class="font-display text-lg">The Deployment controller wakes up</strong></p><p class="mt-1">It sees a new Deployment and creates a <strong>ReplicaSet</strong>: &quot;keep 2 pods made from exactly this recipe&quot;.</p><p class="like">The office writes a duty roster from your request.</p></li><li class="step"><p><span class="font-mono text-sm text-muted">4</span> <strong class="font-display text-lg">The ReplicaSet controller wakes up</strong></p><p class="mt-1">It looks: 0 pods. It compares: 2 wanted. It acts: creates 2 Pod records. They have no node yet, so they show <code>Pending</code>.</p><p class="like">Two name tags are printed, but nobody has a room yet.</p></li><li class="step"><p><span class="font-mono text-sm text-muted">5</span> <strong class="font-display text-lg">The scheduler picks nodes</strong></p><p class="mt-1">For each pod it first <strong>filters</strong> (must-have affinity, taints, enough room) and then <strong>scores</strong> the nodes that are left (nice-to-have affinity, spreading out). It writes the winner on the pod.</p><p class="like">The room planner crosses out rooms that are not allowed, then picks the best of the rest.</p></li><li class="step"><p><span class="font-mono text-sm text-muted">6</span> <strong class="font-display text-lg">The kubelet starts the containers</strong></p><p class="mt-1">The kubelet on the chosen node sees a pod with its name on it. It gets the image and starts the containers.</p><p class="like">The teacher in that room sees the class on the timetable and starts the lesson.</p></li><li class="step"><p><span class="font-mono text-sm text-muted">7</span> <strong class="font-display text-lg">The health checks pass</strong></p><p class="mt-1">The startup probe, then the readiness probe, call <code>/healthz</code>. When they pass, the pod is marked <code>Ready</code>.</p><p class="like">The cashier logs in and switches the lane light on.</p></li><li class="step"><p><span class="font-mono text-sm text-muted">8</span> <strong class="font-display text-lg">The pod joins the Service</strong></p><p class="mt-1">A controller adds the ready pod to the list behind the Service. istiod tells every sidecar and the gateway. Now traffic can reach it, if the VirtualService sends any.</p><p class="like">The CHECKOUT sign now points at this lane too.</p></li><li class="step"><p><span class="font-mono text-sm text-muted">9</span> <strong class="font-display text-lg">The loops keep watching</strong></p><p class="mt-1">Forever. If the pod dies, step 4 notices and it all happens again by itself.</p><p class="like">The manager keeps walking the floor.</p></li></ol>
+</section>
+    
+<section id="concepts" class="scroll-mt-6 border-t border-line py-12">
+  <p class="kicker">Vocabulary</p>
+  <h2 class="font-display text-3xl font-extrabold sm:text-4xl">Key concepts</h2>
+  
+  <p class="lead">Kubernetes has a lot of new words. Each one is an everyday idea in a costume.</p>
+  <h3 class="mt-10 font-display text-2xl font-extrabold">The main cast</h3>
+  <div class="table-wrap"><table ><thead><tr><th>Word</th><th>What it means</th><th>In a school</th><th>In a grocery store</th></tr></thead><tbody><tr><td><strong>Cluster</strong></td><td>A team of computers that work as one.</td><td>The whole school.</td><td>The whole grocery store.</td></tr><tr><td><strong>Node</strong></td><td>One computer in the team.</td><td>A classroom.</td><td>An aisle or a checkout lane.</td></tr><tr><td><strong>Pod</strong></td><td>One running copy of an app.</td><td>One class in session.</td><td>One cashier at a register.</td></tr><tr><td><strong>Image</strong></td><td>The sealed box an app is shipped in.</td><td>One edition of a textbook.</td><td>A labeled can on the shelf.</td></tr><tr><td><strong>Deployment</strong></td><td>A promise: &quot;always keep N copies running&quot;.</td><td>The timetable: this class always has 2 groups.</td><td>The shift schedule: always 2 cashiers.</td></tr><tr><td><strong>Label</strong></td><td>A name tag you can stick on anything.</td><td>The sign on a classroom door.</td><td>An aisle sign: FREEZER, BAKERY.</td></tr><tr><td><strong>Node affinity</strong></td><td>A rule about which nodes a pod may use.</td><td>&quot;Science needs the room with sinks.&quot;</td><td>&quot;Ice cream goes in the freezer aisle.&quot;</td></tr><tr><td><strong>Service</strong></td><td>One steady name in front of pods that come and go.</td><td>&quot;Math&quot; on the timetable, whichever room it is in.</td><td>The CHECKOUT sign. Any open cashier will do.</td></tr><tr><td><strong>Namespace</strong></td><td>A fenced-off area inside the cluster.</td><td>One wing of the school.</td><td>One department of the store.</td></tr><tr><td><strong>Istio</strong></td><td>A helper layer that steers and protects traffic.</td><td>The hall monitors.</td><td>The greeters at the door.</td></tr><tr><td><strong>VirtualService</strong></td><td>The traffic rules: which share goes where.</td><td>The hall monitor's instruction card.</td><td>The greeter's card: &quot;9 of 10 shoppers to lane 1&quot;.</td></tr><tr><td><strong>DestinationRule</strong></td><td>Sorts pods into named groups (subsets).</td><td>The list that names each room.</td><td>Name tags on the checkout lanes.</td></tr><tr><td><strong>Canary</strong></td><td>A small share of users tries the new version first.</td><td>A pilot class tries the new lesson.</td><td>The free-sample table.</td></tr><tr><td><strong>Hot backup</strong></td><td>The old version, still running, getting 0% of traffic.</td><td>The substitute teacher who is already in the building.</td><td>A second register, open and staffed, with no line.</td></tr><tr><td><strong>Rollback</strong></td><td>Sending everyone back to the old version.</td><td>&quot;Everybody back to the old room.&quot;</td><td>Close the new lane, reopen the old one.</td></tr><tr><td><strong>ConfigMap</strong></td><td>Settings kept outside the image.</td><td>The bell schedule on the wall.</td><td>The &quot;today's special&quot; chalkboard.</td></tr></tbody></table></div>
+  <h3 class="mt-10 font-display text-2xl font-extrabold">More words you will meet</h3>
+  <div class="table-wrap"><table ><thead><tr><th>Word</th><th>What it means</th><th>Like this</th></tr></thead><tbody><tr><td><strong>ReplicaSet</strong></td><td>Keeps an exact number of identical pods alive. A Deployment makes one for each version of its pod recipe.</td><td>A duty roster for one shift.</td></tr><tr><td><strong>Selector</strong></td><td>How one thing finds others: by their labels. A Service with selector <code>app=school-store</code> finds every pod with that label.</td><td>&quot;Everyone wearing a red badge, follow me.&quot;</td></tr><tr><td><strong>Probe</strong></td><td>A health question Kubernetes asks a pod again and again. <strong>Startup</strong>: have you finished starting? <strong>Readiness</strong>: can you take shoppers now? <strong>Liveness</strong>: are you stuck?</td><td>Taking attendance. Checking a cashier's lane light.</td></tr><tr><td><strong>Requests and limits</strong></td><td>A request is the room a pod is promised. A limit is the most it may ever use.</td><td>One cart per shopper, and a promise that there will be a cart.</td></tr><tr><td><strong>Rolling update</strong></td><td>Replacing pods a few at a time. <code>maxSurge: 1, maxUnavailable: 0</code> means: add one new pod first, and never drop below the planned number.</td><td>New cashiers step in one at a time. A lane never closes.</td></tr><tr><td><strong>PodDisruptionBudget</strong></td><td>A promise about maintenance: never take away so many pods that fewer than this are left.</td><td>&quot;At least one register must stay open.&quot;</td></tr><tr><td><strong>Taint and toleration</strong></td><td>A taint on a node pushes pods away. A toleration on a pod lets it ignore that taint.</td><td>A STAFF ONLY sign, and a staff badge.</td></tr><tr><td><strong>Sidecar</strong></td><td>A small helper container that Istio puts beside your app in every pod. It carries all the pod's traffic.</td><td>A helper beside every cashier who handles the walkie-talkie.</td></tr><tr><td><strong>Gateway</strong></td><td>Tells Istio's ingress gateway which door to open for traffic from outside.</td><td>The front door.</td></tr><tr><td><strong>Subset</strong></td><td>A named group of pods behind one Service, picked by label. Here: <code>v17</code>, <code>v21</code>, <code>v25</code>.</td><td>A lane with a name tag.</td></tr><tr><td><strong>Mutual TLS (mTLS)</strong></td><td>Both sides of a connection prove who they are, and the traffic is encrypted.</td><td>A sealed envelope that only opens for the right ID.</td></tr><tr><td><strong>AuthorizationPolicy</strong></td><td>An Istio rule about who may call an app.</td><td>The guest list at the door.</td></tr><tr><td><strong>NetworkPolicy</strong></td><td>A Kubernetes rule about which pods may connect to which.</td><td>Walls and doors between classrooms.</td></tr><tr><td><strong>Service account and RBAC</strong></td><td>A service account is an app's ID badge. RBAC rules say what each badge may do.</td><td>A library card lets you borrow books. It does not open the gym.</td></tr><tr><td><strong>Secret</strong></td><td>Like a ConfigMap, but meant for passwords and keys, with tighter access.</td><td>A sealed envelope in the manager's drawer.</td></tr><tr><td><strong>Pod Security Standards</strong></td><td>Three built-in rule books for pods: privileged, baseline, restricted.</td><td>The school dress code, enforced at the door.</td></tr><tr><td><strong>Dry run</strong></td><td>Ask the cluster to pretend. It checks everything and changes nothing.</td><td>A fire drill.</td></tr><tr><td><strong>Declarative</strong></td><td>Describing what you want in a file, instead of typing the steps. The file can be reviewed, saved and applied again.</td><td>Handing in a timetable instead of shouting directions in the hallway.</td></tr></tbody></table></div>
+  <h3 class="mt-10 font-display text-2xl font-extrabold">Node affinity in one minute</h3>
+  <p class="prose-p">A new pod needs a node to run on. The part of Kubernetes that picks the node is called the <strong>scheduler</strong>. Without rules it picks any node with enough room. <strong>Node affinity</strong> is how you give it rules.</p><p class="prose-p">It works in two halves. First you put <strong>labels</strong> on nodes. A label is only a sign on a door: <code>pool=apps</code>, <code>speed=fast</code>. Then each pod carries a rule that reads those signs.</p>
+  <div class="table-wrap"><table ><thead><tr><th>Kind</th><th>Its real name</th><th>What it does</th><th>Like this</th></tr></thead><tbody><tr><td><strong>Must-have</strong></td><td><code>requiredDuringSchedulingIgnoredDuringExecution</code></td><td>The pod may ONLY use nodes that match. No match means the pod waits (status <code>Pending</code>).</td><td>Ice cream MUST go in the freezer aisle. No freezer, no ice cream on the shelf.</td></tr><tr><td><strong>Nice-to-have</strong></td><td><code>preferredDuringSchedulingIgnoredDuringExecution</code></td><td>The scheduler tries to grant the wish and gives matching nodes extra points (the weight). It never refuses.</td><td>Bread SHOULD be near the front. If the front is full, any shelf will do.</td></tr></tbody></table></div>
+  <p class="prose-p">Both names end in <strong>IgnoredDuringExecution</strong>. That means: the rule is checked when the pod is placed, and ignored afterwards. If you change a door sign later, the pods already inside stay put. Only new pods read the new sign.</p>
+  <h3 class="mt-10 font-display text-2xl font-extrabold">A safe upgrade in six beats</h3>
+  <p class="prose-p">Upgrading means swapping the image a pod runs: here, the same app on Java 17, then 21, then 25. The risky way is to replace the old version and hope. The safe way is to run the new version <strong>beside</strong> the old one and move the shoppers over a few at a time.</p>
+  <ol class="mt-3 space-y-2"><li><span class="font-mono text-sm text-muted">1.</span> <strong>Start beside.</strong> Deploy the new version next to the old one. <span class="text-muted">New cashiers log in to their registers.</span></li><li><span class="font-mono text-sm text-muted">2.</span> <strong>Zero traffic.</strong> The new version gets 0% of the shoppers. <span class="text-muted">The greeter's card still says: everyone to the old lane.</span></li><li><span class="font-mono text-sm text-muted">3.</span> <strong>Canary.</strong> Send 10%, then 50%. Test after each change. <span class="text-muted">The free-sample table.</span></li><li><span class="font-mono text-sm text-muted">4.</span> <strong>Promote.</strong> Send 100% to the new version. <span class="text-muted">Everyone to the new lane.</span></li><li><span class="font-mono text-sm text-muted">5.</span> <strong>Hot backup.</strong> Keep the old version running with 0%. <span class="text-muted">The old lane stays open and staffed, just in case.</span></li><li><span class="font-mono text-sm text-muted">6.</span> <strong>Retire.</strong> After a calm bake time, remove the old version. <span class="text-muted">Old textbooks go to the storage room.</span></li></ol>
+  <p class="prose-p">The rollback is fast because of step five. The old pods never stopped, so going back is only a new card for the greeter. Nothing has to download or start.</p>
+</section>
+    
+<section id="anatomy" class="scroll-mt-6 border-t border-line py-12">
+  <p class="kicker">Before the commands</p>
+  <h2 class="font-display text-3xl font-extrabold sm:text-4xl">How to read a command</h2>
+  
+  <p class="lead">A command is a sentence. Once you can spot its parts, long commands stop being scary.</p>
+  <div class="cmd"><pre><code>kubectl -n school get pods -l app=school-store -o wide</code></pre><button type="button" class="copy-btn" data-copy="kubectl -n school get pods -l app=school-store -o wide">Copy</button></div>
+  <div class="mt-4 flex flex-wrap gap-3"><div class="piece"><code>kubectl</code><p class="mt-1 text-sm">The tool.</p></div><div class="piece"><code>-n school</code><p class="mt-1 text-sm">Which namespace (wing) to look in.</p></div><div class="piece"><code>get</code><p class="mt-1 text-sm">The action: show me.</p></div><div class="piece"><code>pods</code><p class="mt-1 text-sm">The kind of thing.</p></div><div class="piece"><code>-l app=school-store</code><p class="mt-1 text-sm">Only the ones with this label.</p></div><div class="piece"><code>-o wide</code><p class="mt-1 text-sm">How to print the answer: with extra columns.</p></div></div>
+  <p class="prose-p">Read it out loud: "kubectl, in the school namespace, <strong>get</strong> the <strong>pods</strong> that have the label app=school-store, and print the wide view."</p>
+  <h3 class="mt-10 font-display text-2xl font-extrabold">Flags you will see again and again</h3>
+  <div class="table-wrap"><table ><thead><tr><th>Flag</th><th>What it means</th></tr></thead><tbody><tr><td><code>-n &lt;namespace&gt;</code></td><td>Work in this namespace. <code>-A</code> means every namespace.</td></tr><tr><td><code>-f &lt;file&gt;</code></td><td>Read the wish from this YAML file.</td></tr><tr><td><code>-l key=value</code></td><td>Only things with this label.</td></tr><tr><td><code>-o wide | yaml | jsonpath=...</code></td><td>Choose how the answer is printed. <code>jsonpath</code> pulls out one single fact.</td></tr><tr><td><code>-L pool,speed</code></td><td>Add a column for each of these labels.</td></tr><tr><td><code>--dry-run=server</code></td><td>Pretend. The cluster checks everything and changes nothing.</td></tr><tr><td><code>--overwrite</code></td><td>Replace a label or note that is already there.</td></tr><tr><td><code>--timeout=180s</code></td><td>Stop waiting after this long.</td></tr><tr><td><code>--ignore-not-found</code></td><td>Do not complain if the thing is already gone.</td></tr><tr><td><code>-c &lt;container&gt;</code></td><td>Which container inside the pod (the app, not the sidecar).</td></tr></tbody></table></div>
+  <p class="prose-p">Things written in <code>&lt;angle brackets&gt;</code> are blanks for you to fill in: <code>&lt;node&gt;</code> becomes a node name such as <code>school-worker2</code>.</p>
+</section>
+    
+<section id="commands" class="scroll-mt-6 border-t border-line py-12">
+  <p class="kicker">Reference</p>
+  <h2 class="font-display text-3xl font-extrabold sm:text-4xl">Every command, and what it does</h2>
+  
+  <p class="lead">These are all the commands the lab's scripts run, in plain words. "Look" commands only read. "Change" commands change something. "Reach in" commands connect you to something inside the cluster.</p>
+  <div class="mt-5 flex flex-wrap items-end gap-3">
+    <div class="min-w-0 grow">
+      <label class="block text-sm font-bold" for="cmd-filter">Find a command</label>
+      <input type="search" id="cmd-filter" class="field mt-1" placeholder="Try: drain, label, rollout, port-forward" autocomplete="off">
+    </div>
+    <div class="flex flex-wrap gap-2" role="group" aria-label="Show commands for one tool">
+      <button type="button" class="tool-btn" data-tool="all" aria-pressed="true">All tools</button><button type="button" class="tool-btn" data-tool="kubectl" aria-pressed="false">kubectl</button><button type="button" class="tool-btn" data-tool="kind" aria-pressed="false">kind</button><button type="button" class="tool-btn" data-tool="docker" aria-pressed="false">docker</button><button type="button" class="tool-btn" data-tool="istioctl" aria-pressed="false">istioctl</button><button type="button" class="tool-btn" data-tool="curl" aria-pressed="false">curl</button><button type="button" class="tool-btn" data-tool="scanner" aria-pressed="false">scanner</button><button type="button" class="tool-btn" data-tool="shell" aria-pressed="false">shell</button>
+    </div>
+  </div>
+  <p class="mt-2 text-sm text-muted" id="cmd-count" aria-live="polite"></p>
+  <div class="table-wrap"><table id="cmd-table"><thead><tr><th>Tool</th><th>Command</th><th>What it does</th><th>Like this</th><th>Used in</th></tr></thead><tbody><tr data-tool="kubectl" data-text="kubectl look kubectl config current-context prints which cluster kubectl is pointed at. every script checks this first and stops if it is not kind-school. checking the name on the building before you walk in. every script"><td><strong>kubectl</strong><br><span class="kind kind-look">look</span></td><td><code>kubectl config current-context</code></td><td>Prints which cluster kubectl is pointed at. Every script checks this first and stops if it is not <code>kind-school</code>.</td><td>Checking the name on the building before you walk in.</td><td class="text-sm">every script</td></tr><tr data-tool="kubectl" data-text="kubectl look kubectl get nodes -l pool,speed lists the nodes, with a column for each named label. a list of rooms and their door signs. 03, 19, 20, 22, 23"><td><strong>kubectl</strong><br><span class="kind kind-look">look</span></td><td><code>kubectl get nodes -L pool,speed</code></td><td>Lists the nodes, with a column for each named label.</td><td>A list of rooms and their door signs.</td><td class="text-sm">03, 19, 20, 22, 23</td></tr><tr data-tool="kubectl" data-text="kubectl look kubectl get pods -o custom-columns=pod:.metadata.name,node:.spec.nodename lists pods with exactly the columns you ask for. here: each pod and the node it is on. the seating chart. 08, 11, 15, 19 to 22"><td><strong>kubectl</strong><br><span class="kind kind-look">look</span></td><td><code>kubectl get pods -o custom-columns=POD:.metadata.name,NODE:.spec.nodeName</code></td><td>Lists pods with exactly the columns you ask for. Here: each pod and the node it is on.</td><td>The seating chart.</td><td class="text-sm">08, 11, 15, 19 to 22</td></tr><tr data-tool="kubectl" data-text="kubectl look kubectl get &lt;thing&gt; -o jsonpath='{...}' pulls one single fact out of an object, such as how many pods are ready. asking one exact question instead of reading the whole file. lib.sh, every check"><td><strong>kubectl</strong><br><span class="kind kind-look">look</span></td><td><code>kubectl get &lt;thing&gt; -o jsonpath='{...}'</code></td><td>Pulls one single fact out of an object, such as how many pods are ready.</td><td>Asking one exact question instead of reading the whole file.</td><td class="text-sm">lib.sh, every check</td></tr><tr data-tool="kubectl" data-text="kubectl look kubectl get namespace school --show-labels shows a namespace and the labels on it. the signs on the wing's entrance. 05"><td><strong>kubectl</strong><br><span class="kind kind-look">look</span></td><td><code>kubectl get namespace school --show-labels</code></td><td>Shows a namespace and the labels on it.</td><td>The signs on the wing's entrance.</td><td class="text-sm">05</td></tr><tr data-tool="kubectl" data-text="kubectl look kubectl describe pod &lt;pod&gt; tells the story of one pod, with its recent events at the bottom. the first place to look when a pod is pending. reading the incident report. troubleshooting"><td><strong>kubectl</strong><br><span class="kind kind-look">look</span></td><td><code>kubectl describe pod &lt;pod&gt;</code></td><td>Tells the story of one pod, with its recent Events at the bottom. The first place to look when a pod is <code>Pending</code>.</td><td>Reading the incident report.</td><td class="text-sm">troubleshooting</td></tr><tr data-tool="kubectl" data-text="kubectl look kubectl logs &lt;pod&gt; -c school-store prints what the app wrote to its output. reading the cashier's notepad. 44, canary checks"><td><strong>kubectl</strong><br><span class="kind kind-look">look</span></td><td><code>kubectl logs &lt;pod&gt; -c school-store</code></td><td>Prints what the app wrote to its output.</td><td>Reading the cashier's notepad.</td><td class="text-sm">44, canary checks</td></tr><tr data-tool="kubectl" data-text="kubectl look kubectl rollout status deployment/&lt;name&gt; waits and watches until the control loop has finished replacing pods. watching until every new cashier has switched the lane light on. 08, 11, 15, 21, 24, 25, fixes"><td><strong>kubectl</strong><br><span class="kind kind-look">look</span></td><td><code>kubectl rollout status deployment/&lt;name&gt;</code></td><td>Waits and watches until the control loop has finished replacing pods.</td><td>Watching until every new cashier has switched the lane light on.</td><td class="text-sm">08, 11, 15, 21, 24, 25, fixes</td></tr><tr data-tool="kubectl" data-text="kubectl look kubectl rollout history deployment/&lt;name&gt; lists the past versions of a deployment and why each change was made. the logbook of changes. 25"><td><strong>kubectl</strong><br><span class="kind kind-look">look</span></td><td><code>kubectl rollout history deployment/&lt;name&gt;</code></td><td>Lists the past versions of a Deployment and why each change was made.</td><td>The logbook of changes.</td><td class="text-sm">25</td></tr><tr data-tool="kubectl" data-text="kubectl look kubectl auth can-i '' '' --as=system:serviceaccount:practice:default asks: could this id badge do this? here: could it do anything at all? testing a badge on every door. check-05"><td><strong>kubectl</strong><br><span class="kind kind-look">look</span></td><td><code>kubectl auth can-i '*' '*' --as=system:serviceaccount:practice:default</code></td><td>Asks: could this ID badge do this? Here: could it do anything at all?</td><td>Testing a badge on every door.</td><td class="text-sm">check-05</td></tr><tr data-tool="kubectl" data-text="kubectl look kubectl diff -f &lt;file&gt; shows what would change if you applied the file. comparing the new timetable with the old one before pinning it up. examples recipe"><td><strong>kubectl</strong><br><span class="kind kind-look">look</span></td><td><code>kubectl diff -f &lt;file&gt;</code></td><td>Shows what would change if you applied the file.</td><td>Comparing the new timetable with the old one before pinning it up.</td><td class="text-sm">examples recipe</td></tr><tr data-tool="kubectl" data-text="kubectl look kubectl label --dry-run=server namespace practice pod-security.kubernetes.io/enforce=restricted pretends to switch on a pod rule book and lists every running pod that would break it. a fire drill. 45, fix-09"><td><strong>kubectl</strong><br><span class="kind kind-look">look</span></td><td><code>kubectl label --dry-run=server namespace practice pod-security.kubernetes.io/enforce=restricted</code></td><td>Pretends to switch on a pod rule book and lists every running pod that would break it.</td><td>A fire drill.</td><td class="text-sm">45, fix-09</td></tr><tr data-tool="kubectl" data-text="kubectl change kubectl apply -f &lt;file&gt; hands in a wish. creates the thing if it is new, updates it if it changed, does nothing if it is the same. handing a form through the office window. 05, 08, 09, 11, 15, fixes"><td><strong>kubectl</strong><br><span class="kind kind-change">change</span></td><td><code>kubectl apply -f &lt;file&gt;</code></td><td>Hands in a wish. Creates the thing if it is new, updates it if it changed, does nothing if it is the same.</td><td>Handing a form through the office window.</td><td class="text-sm">05, 08, 09, 11, 15, fixes</td></tr><tr data-tool="kubectl" data-text="kubectl change kubectl apply --dry-run=server -f &lt;file&gt; lets the cluster check a file completely, without changing anything. having the form checked before you sign it. examples recipe"><td><strong>kubectl</strong><br><span class="kind kind-change">change</span></td><td><code>kubectl apply --dry-run=server -f &lt;file&gt;</code></td><td>Lets the cluster check a file completely, without changing anything.</td><td>Having the form checked before you sign it.</td><td class="text-sm">examples recipe</td></tr><tr data-tool="kubectl" data-text="kubectl change kubectl config use-context kind-school points kubectl at the practice cluster. walking to the right building. 02"><td><strong>kubectl</strong><br><span class="kind kind-change">change</span></td><td><code>kubectl config use-context kind-school</code></td><td>Points kubectl at the practice cluster.</td><td>Walking to the right building.</td><td class="text-sm">02</td></tr><tr data-tool="kubectl" data-text="kubectl change kubectl label node &lt;node&gt; pool=apps --overwrite puts a label on a node, or changes it. hanging a sign on a door. 03, 20"><td><strong>kubectl</strong><br><span class="kind kind-change">change</span></td><td><code>kubectl label node &lt;node&gt; pool=apps --overwrite</code></td><td>Puts a label on a node, or changes it.</td><td>Hanging a sign on a door.</td><td class="text-sm">03, 20</td></tr><tr data-tool="kubectl" data-text="kubectl change kubectl label namespace practice pod-security.kubernetes.io/enforce=restricted makes a namespace refuse unsafe pods. posting the dress code at the wing's entrance. fix-09"><td><strong>kubectl</strong><br><span class="kind kind-change">change</span></td><td><code>kubectl label namespace practice pod-security.kubernetes.io/enforce=restricted</code></td><td>Makes a namespace refuse unsafe pods.</td><td>Posting the dress code at the wing's entrance.</td><td class="text-sm">fix-09</td></tr><tr data-tool="kubectl" data-text="kubectl change kubectl patch deployment &lt;name&gt; --type=json -p '[...]' changes one exact field of an object and leaves the rest alone. correcting one line on the timetable with a pen. 21, 24"><td><strong>kubectl</strong><br><span class="kind kind-change">change</span></td><td><code>kubectl patch deployment &lt;name&gt; --type=json -p '[...]'</code></td><td>Changes one exact field of an object and leaves the rest alone.</td><td>Correcting one line on the timetable with a pen.</td><td class="text-sm">21, 24</td></tr><tr data-tool="kubectl" data-text="kubectl change kubectl patch deployment &lt;name&gt; --patch-file &lt;file&gt; same idea, with the change written in a small yaml file. stapling a correction slip to the timetable. fix-01 to fix-07"><td><strong>kubectl</strong><br><span class="kind kind-change">change</span></td><td><code>kubectl patch deployment &lt;name&gt; --patch-file &lt;file&gt;</code></td><td>Same idea, with the change written in a small YAML file.</td><td>Stapling a correction slip to the timetable.</td><td class="text-sm">fix-01 to fix-07</td></tr><tr data-tool="kubectl" data-text="kubectl change kubectl annotate deployment &lt;name&gt; kubernetes.io/change-cause=&quot;...&quot; adds a note that says why a change was made. it shows up in the rollout history. writing the reason in the logbook. 21, 24"><td><strong>kubectl</strong><br><span class="kind kind-change">change</span></td><td><code>kubectl annotate deployment &lt;name&gt; kubernetes.io/change-cause=&quot;...&quot;</code></td><td>Adds a note that says why a change was made. It shows up in the rollout history.</td><td>Writing the reason in the logbook.</td><td class="text-sm">21, 24</td></tr><tr data-tool="kubectl" data-text="kubectl change kubectl rollout undo deployment/&lt;name&gt; puts a deployment back to how it was before its last change. flipping the lesson plan back one page. 25"><td><strong>kubectl</strong><br><span class="kind kind-change">change</span></td><td><code>kubectl rollout undo deployment/&lt;name&gt;</code></td><td>Puts a Deployment back to how it was before its last change.</td><td>Flipping the lesson plan back one page.</td><td class="text-sm">25</td></tr><tr data-tool="kubectl" data-text="kubectl change kubectl rollout restart deployment/&lt;name&gt; replaces every pod with a fresh one, a few at a time. a shift change with the same staff plan. fix-04"><td><strong>kubectl</strong><br><span class="kind kind-change">change</span></td><td><code>kubectl rollout restart deployment/&lt;name&gt;</code></td><td>Replaces every pod with a fresh one, a few at a time.</td><td>A shift change with the same staff plan.</td><td class="text-sm">fix-04</td></tr><tr data-tool="kubectl" data-text="kubectl change kubectl delete deployment,poddisruptionbudget -l app=school-store,version=v17 removes every object of those kinds that carries those labels. closing a lane and taking down its name tag. 14"><td><strong>kubectl</strong><br><span class="kind kind-change">change</span></td><td><code>kubectl delete deployment,poddisruptionbudget -l app=school-store,version=v17</code></td><td>Removes every object of those kinds that carries those labels.</td><td>Closing a lane and taking down its name tag.</td><td class="text-sm">14</td></tr><tr data-tool="kubectl" data-text="kubectl change kubectl delete namespace &lt;name&gt; removes a namespace and everything inside it. clearing out a whole wing. 30, security 99"><td><strong>kubectl</strong><br><span class="kind kind-change">change</span></td><td><code>kubectl delete namespace &lt;name&gt;</code></td><td>Removes a namespace and everything inside it.</td><td>Clearing out a whole wing.</td><td class="text-sm">30, security 99</td></tr><tr data-tool="kubectl" data-text="kubectl change kubectl wait --for=delete pod -l ... (or --for=condition=complete job/...) pauses the script until something has happened. waiting at the door until the room is empty. 14, 44"><td><strong>kubectl</strong><br><span class="kind kind-change">change</span></td><td><code>kubectl wait --for=delete pod -l ... (or --for=condition=complete job/...)</code></td><td>Pauses the script until something has happened.</td><td>Waiting at the door until the room is empty.</td><td class="text-sm">14, 44</td></tr><tr data-tool="kubectl" data-text="kubectl change kubectl cordon &lt;node&gt; marks a node closed for new pods. pods already there stay. hanging a room closed sign. 22"><td><strong>kubectl</strong><br><span class="kind kind-change">change</span></td><td><code>kubectl cordon &lt;node&gt;</code></td><td>Marks a node closed for new pods. Pods already there stay.</td><td>Hanging a ROOM CLOSED sign.</td><td class="text-sm">22</td></tr><tr data-tool="kubectl" data-text="kubectl change kubectl drain &lt;node&gt; --ignore-daemonsets --delete-emptydir-data cordons the node and politely moves its pods away, respecting disruption budgets. walking everyone to another room. 22"><td><strong>kubectl</strong><br><span class="kind kind-change">change</span></td><td><code>kubectl drain &lt;node&gt; --ignore-daemonsets --delete-emptydir-data</code></td><td>Cordons the node and politely moves its pods away, respecting disruption budgets.</td><td>Walking everyone to another room.</td><td class="text-sm">22</td></tr><tr data-tool="kubectl" data-text="kubectl change kubectl uncordon &lt;node&gt; opens the node for new pods again. taking the room closed sign down. 23"><td><strong>kubectl</strong><br><span class="kind kind-change">change</span></td><td><code>kubectl uncordon &lt;node&gt;</code></td><td>Opens the node for new pods again.</td><td>Taking the ROOM CLOSED sign down.</td><td class="text-sm">23</td></tr><tr data-tool="kubectl" data-text="kubectl change kubectl create secret generic &lt;name&gt; --from-file=db_password=/dev/stdin makes a secret from a value that arrives through a pipe, so the password never appears on the command line. passing a sealed envelope hand to hand. fix-04"><td><strong>kubectl</strong><br><span class="kind kind-change">change</span></td><td><code>kubectl create secret generic &lt;name&gt; --from-file=DB_PASSWORD=/dev/stdin</code></td><td>Makes a Secret from a value that arrives through a pipe, so the password never appears on the command line.</td><td>Passing a sealed envelope hand to hand.</td><td class="text-sm">fix-04</td></tr><tr data-tool="kubectl" data-text="kubectl change kubectl create namespace scanners --dry-run=client -o yaml | kubectl apply -f - creates a namespace only if it is not there yet. the first half writes the yaml, the second half applies it. &quot;open this wing, unless it is already open.&quot; 44"><td><strong>kubectl</strong><br><span class="kind kind-change">change</span></td><td><code>kubectl create namespace scanners --dry-run=client -o yaml | kubectl apply -f -</code></td><td>Creates a namespace only if it is not there yet. The first half writes the YAML, the second half applies it.</td><td>&quot;Open this wing, unless it is already open.&quot;</td><td class="text-sm">44</td></tr><tr data-tool="kubectl" data-text="kubectl change kubectl run sneaky-pod --image=... --privileged --dry-run=server tries (as a pretend run) to start an unsafe pod, to prove the namespace refuses it. testing the hall monitor with a pretend rule-breaker. fix-09"><td><strong>kubectl</strong><br><span class="kind kind-change">change</span></td><td><code>kubectl run sneaky-pod --image=... --privileged --dry-run=server</code></td><td>Tries (as a pretend run) to start an unsafe pod, to prove the namespace refuses it.</td><td>Testing the hall monitor with a pretend rule-breaker.</td><td class="text-sm">fix-09</td></tr><tr data-tool="kubectl" data-text="kubectl change kubectl taint node &lt;node&gt; reserved=payments:noschedule puts a keep-away mark on a node. a staff only sign. examples"><td><strong>kubectl</strong><br><span class="kind kind-change">change</span></td><td><code>kubectl taint node &lt;node&gt; reserved=payments:NoSchedule</code></td><td>Puts a keep-away mark on a node.</td><td>A STAFF ONLY sign.</td><td class="text-sm">examples</td></tr><tr data-tool="kubectl" data-text="kubectl reach in kubectl port-forward svc/istio-ingressgateway 8080:80 connects a port on your laptop to a service inside the cluster, for as long as the command runs. holding the front door open with your foot. 10, open-front-door"><td><strong>kubectl</strong><br><span class="kind kind-reach-in">reach in</span></td><td><code>kubectl port-forward svc/istio-ingressgateway 8080:80</code></td><td>Connects a port on your laptop to a Service inside the cluster, for as long as the command runs.</td><td>Holding the front door open with your foot.</td><td class="text-sm">10, open-front-door</td></tr><tr data-tool="kubectl" data-text="kubectl reach in kubectl exec deployment/&lt;name&gt; -c visitor -- java -cp /app knock &lt;address&gt; runs a command inside a running pod. here: ask a visitor pod to knock on an app's door. phoning someone inside the building and asking them to try a door. 33"><td><strong>kubectl</strong><br><span class="kind kind-reach-in">reach in</span></td><td><code>kubectl exec deployment/&lt;name&gt; -c visitor -- java -cp /app Knock &lt;address&gt;</code></td><td>Runs a command inside a running pod. Here: ask a visitor pod to knock on an app's door.</td><td>Phoning someone inside the building and asking them to try a door.</td><td class="text-sm">33</td></tr><tr data-tool="kind" data-text="kind look kind version prints the kind version. reading the label on the toolbox. 01"><td><strong>kind</strong><br><span class="kind kind-look">look</span></td><td><code>kind version</code></td><td>Prints the kind version.</td><td>Reading the label on the toolbox.</td><td class="text-sm">01</td></tr><tr data-tool="kind" data-text="kind look kind get clusters lists the kind clusters on this laptop. is the school already built? 02, 07, 99"><td><strong>kind</strong><br><span class="kind kind-look">look</span></td><td><code>kind get clusters</code></td><td>Lists the kind clusters on this laptop.</td><td>Is the school already built?</td><td class="text-sm">02, 07, 99</td></tr><tr data-tool="kind" data-text="kind change kind create cluster --name school --config k8s/kind-cluster.yaml --wait 180s builds the cluster. every node becomes one docker container. building the school from the floor plan. 02"><td><strong>kind</strong><br><span class="kind kind-change">change</span></td><td><code>kind create cluster --name school --config k8s/kind-cluster.yaml --wait 180s</code></td><td>Builds the cluster. Every node becomes one Docker container.</td><td>Building the school from the floor plan.</td><td class="text-sm">02</td></tr><tr data-tool="kind" data-text="kind change kind load docker-image &lt;image&gt; --name school copies an image from your laptop into every node. carrying the boxes into the store room. 07, 30"><td><strong>kind</strong><br><span class="kind kind-change">change</span></td><td><code>kind load docker-image &lt;image&gt; --name school</code></td><td>Copies an image from your laptop into every node.</td><td>Carrying the boxes into the store room.</td><td class="text-sm">07, 30</td></tr><tr data-tool="kind" data-text="kind look kind get kubeconfig --name school --internal prints the cluster's access file in the form other containers can use. a visitor pass for the inspector. 43"><td><strong>kind</strong><br><span class="kind kind-look">look</span></td><td><code>kind get kubeconfig --name school --internal</code></td><td>Prints the cluster's access file in the form other containers can use.</td><td>A visitor pass for the inspector.</td><td class="text-sm">43</td></tr><tr data-tool="kind" data-text="kind change kind delete cluster --name school deletes the whole cluster. locking up and tearing the practice school down. 99"><td><strong>kind</strong><br><span class="kind kind-change">change</span></td><td><code>kind delete cluster --name school</code></td><td>Deletes the whole cluster.</td><td>Locking up and tearing the practice school down.</td><td class="text-sm">99</td></tr><tr data-tool="docker" data-text="docker look docker info asks docker if it is running and how much memory it has. is the power on? 01"><td><strong>docker</strong><br><span class="kind kind-look">look</span></td><td><code>docker info</code></td><td>Asks Docker if it is running and how much memory it has.</td><td>Is the power on?</td><td class="text-sm">01</td></tr><tr data-tool="docker" data-text="docker change docker build --build-arg java_version=21 -t school-store:1.0.0-java21 app/ builds an image from the dockerfile in app/. the build argument picks the java version, -t gives the image its exact name. baking one edition of the textbook and printing its label. 06"><td><strong>docker</strong><br><span class="kind kind-change">change</span></td><td><code>docker build --build-arg JAVA_VERSION=21 -t school-store:1.0.0-java21 app/</code></td><td>Builds an image from the Dockerfile in <code>app/</code>. The build argument picks the Java version, <code>-t</code> gives the image its exact name.</td><td>Baking one edition of the textbook and printing its label.</td><td class="text-sm">06</td></tr><tr data-tool="docker" data-text="docker look docker images school-store lists the images with that name on your laptop. the boxes on your shelf. 06"><td><strong>docker</strong><br><span class="kind kind-look">look</span></td><td><code>docker images school-store</code></td><td>Lists the images with that name on your laptop.</td><td>The boxes on your shelf.</td><td class="text-sm">06</td></tr><tr data-tool="docker" data-text="docker look docker image inspect &lt;image&gt; shows the details of one image, including its digest (fingerprint). fails if the image does not exist. reading the fine print on the box. 30, 32, 42"><td><strong>docker</strong><br><span class="kind kind-look">look</span></td><td><code>docker image inspect &lt;image&gt;</code></td><td>Shows the details of one image, including its digest (fingerprint). Fails if the image does not exist.</td><td>Reading the fine print on the box.</td><td class="text-sm">30, 32, 42</td></tr><tr data-tool="docker" data-text="docker change docker tag &lt;image&gt; school-store:latest gives an image a second name. the security lab uses it to make a sloppy latest tag on purpose. sticking a second label on the same box. 30"><td><strong>docker</strong><br><span class="kind kind-change">change</span></td><td><code>docker tag &lt;image&gt; school-store:latest</code></td><td>Gives an image a second name. The security lab uses it to make a sloppy <code>latest</code> tag on purpose.</td><td>Sticking a second label on the same box.</td><td class="text-sm">30</td></tr><tr data-tool="docker" data-text="docker change docker pull &lt;image&gt; downloads an image from a registry. ordering a box from the warehouse. 32"><td><strong>docker</strong><br><span class="kind kind-change">change</span></td><td><code>docker pull &lt;image&gt;</code></td><td>Downloads an image from a registry.</td><td>Ordering a box from the warehouse.</td><td class="text-sm">32</td></tr><tr data-tool="docker" data-text="docker change docker save &lt;image&gt; -o image.tar writes an image into one file. packing the box into a crate so someone else can open it. 42"><td><strong>docker</strong><br><span class="kind kind-change">change</span></td><td><code>docker save &lt;image&gt; -o image.tar</code></td><td>Writes an image into one file.</td><td>Packing the box into a crate so someone else can open it.</td><td class="text-sm">42</td></tr><tr data-tool="docker" data-text="docker change docker run --rm -v &lt;folder&gt;:/scan:ro &lt;scanner image&gt; ... runs a tool from an image once and removes it afterwards. -v lends it a folder, :ro makes that read-only. hiring an inspector for one visit and lending them the file, in a glass case. 40, 41, 42, 43"><td><strong>docker</strong><br><span class="kind kind-change">change</span></td><td><code>docker run --rm -v &lt;folder&gt;:/scan:ro &lt;scanner image&gt; ...</code></td><td>Runs a tool from an image once and removes it afterwards. <code>-v</code> lends it a folder, <code>:ro</code> makes that read-only.</td><td>Hiring an inspector for one visit and lending them the file, in a glass case.</td><td class="text-sm">40, 41, 42, 43</td></tr><tr data-tool="istioctl" data-text="istioctl look istioctl version --remote=false prints the istioctl version without asking the cluster. reading the label on the toolbox. 01"><td><strong>istioctl</strong><br><span class="kind kind-look">look</span></td><td><code>istioctl version --remote=false</code></td><td>Prints the istioctl version without asking the cluster.</td><td>Reading the label on the toolbox.</td><td class="text-sm">01</td></tr><tr data-tool="istioctl" data-text="istioctl change istioctl install -y --set profile=default --set values.global.defaultpoddisruptionbudget.enabled=false installs istio: the control plane and the ingress gateway. the last setting suits a one-copy practice cluster. hiring the head greeter and the doorman. 04"><td><strong>istioctl</strong><br><span class="kind kind-change">change</span></td><td><code>istioctl install -y --set profile=default --set values.global.defaultPodDisruptionBudget.enabled=false</code></td><td>Installs Istio: the control plane and the ingress gateway. The last setting suits a one-copy practice cluster.</td><td>Hiring the head greeter and the doorman.</td><td class="text-sm">04</td></tr><tr data-tool="istioctl" data-text="istioctl look istioctl analyze -n school reads the istio objects in a namespace and warns about rules that point at nothing. a second pair of eyes on your homework. 09"><td><strong>istioctl</strong><br><span class="kind kind-look">look</span></td><td><code>istioctl analyze -n school</code></td><td>Reads the Istio objects in a namespace and warns about rules that point at nothing.</td><td>A second pair of eyes on your homework.</td><td class="text-sm">09</td></tr><tr data-tool="curl" data-text="curl look curl -s --max-time 5 http://127.0.0.1:18080/ sends one web request and prints the answer. -s keeps it quiet, --max-time stops waiting after 5 seconds. one pretend shopper walking in. 10"><td><strong>curl</strong><br><span class="kind kind-look">look</span></td><td><code>curl -s --max-time 5 http://127.0.0.1:18080/</code></td><td>Sends one web request and prints the answer. <code>-s</code> keeps it quiet, <code>--max-time</code> stops waiting after 5 seconds.</td><td>One pretend shopper walking in.</td><td class="text-sm">10</td></tr><tr data-tool="scanner" data-text="scanner look kube-linter lint /scan reads yaml files and lists risky settings. the teacher proofreads your essay. 40"><td><strong>scanner</strong><br><span class="kind kind-look">look</span></td><td><code>kube-linter lint /scan</code></td><td>Reads YAML files and lists risky settings.</td><td>The teacher proofreads your essay.</td><td class="text-sm">40</td></tr><tr data-tool="scanner" data-text="scanner look trivy config --exit-code 1 /scan reads yaml files against trivy's checklist. exit code 1 means it found something. a second teacher proofreads too. 41"><td><strong>scanner</strong><br><span class="kind kind-look">look</span></td><td><code>trivy config --exit-code 1 /scan</code></td><td>Reads YAML files against Trivy's checklist. Exit code 1 means it found something.</td><td>A second teacher proofreads too.</td><td class="text-sm">41</td></tr><tr data-tool="scanner" data-text="scanner look trivy image --input image.tar --scanners vuln --severity high,critical --ignore-unfixed looks inside an image for parts with known holes. shows only the serious ones that already have a fix. checking every can against the recall list. 42"><td><strong>scanner</strong><br><span class="kind kind-look">look</span></td><td><code>trivy image --input image.tar --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed</code></td><td>Looks inside an image for parts with known holes. Shows only the serious ones that already have a fix.</td><td>Checking every can against the recall list.</td><td class="text-sm">42</td></tr><tr data-tool="scanner" data-text="scanner look kubescape scan framework nsa --include-namespaces practice,school inspects what is really running and scores it against a published checklist. the fire marshal walks the halls. 43"><td><strong>scanner</strong><br><span class="kind kind-look">look</span></td><td><code>kubescape scan framework nsa --include-namespaces practice,school</code></td><td>Inspects what is really running and scores it against a published checklist.</td><td>The fire marshal walks the halls.</td><td class="text-sm">43</td></tr><tr data-tool="scanner" data-text="scanner look kube-bench runs inside the cluster as a job and checks how kubernetes is set up on one node. the building inspector checks the wiring. 44"><td><strong>scanner</strong><br><span class="kind kind-look">look</span></td><td><code>kube-bench</code></td><td>Runs inside the cluster as a Job and checks how Kubernetes is set up on one node.</td><td>The building inspector checks the wiring.</td><td class="text-sm">44</td></tr><tr data-tool="shell" data-text="shell change set -euo pipefail the first line of the shared library. stop the script at the first error, at the first unset variable, and when any part of a pipe fails. stop the experiment the moment something spills. lib.sh"><td><strong>shell</strong><br><span class="kind kind-change">change</span></td><td><code>set -euo pipefail</code></td><td>The first line of the shared library. Stop the script at the first error, at the first unset variable, and when any part of a pipe fails.</td><td>Stop the experiment the moment something spills.</td><td class="text-sm">lib.sh</td></tr><tr data-tool="shell" data-text="shell change source lib.sh loads the shared settings and helper functions into a script. every classroom uses the same office handbook. every script"><td><strong>shell</strong><br><span class="kind kind-change">change</span></td><td><code>source lib.sh</code></td><td>Loads the shared settings and helper functions into a script.</td><td>Every classroom uses the same office handbook.</td><td class="text-sm">every script</td></tr><tr data-tool="shell" data-text="shell change sed &quot;s/__java__/21/g&quot; template.yaml &gt; file.yaml fills in the blanks of a template: every __java__ becomes 21. writing the date on a pre-printed form. lib.sh"><td><strong>shell</strong><br><span class="kind kind-change">change</span></td><td><code>sed &quot;s/__JAVA__/21/g&quot; template.yaml &gt; file.yaml</code></td><td>Fills in the blanks of a template: every <code>__JAVA__</code> becomes <code>21</code>.</td><td>Writing the date on a pre-printed form.</td><td class="text-sm">lib.sh</td></tr><tr data-tool="shell" data-text="shell change cat &gt; file.yaml &lt;&lt;eof ... eof writes a file from text inside the script. this is how the greeter's card (the virtualservice) is written. filling in a fresh card. lib.sh, 24"><td><strong>shell</strong><br><span class="kind kind-change">change</span></td><td><code>cat &gt; file.yaml &lt;&lt;EOF ... EOF</code></td><td>Writes a file from text inside the script. This is how the greeter's card (the VirtualService) is written.</td><td>Filling in a fresh card.</td><td class="text-sm">lib.sh, 24</td></tr><tr data-tool="shell" data-text="shell change trap cleanup exit says: whatever happens, run the cleanup function when the script ends. &quot;last one out turns off the lights.&quot; 10, 42, 43"><td><strong>shell</strong><br><span class="kind kind-change">change</span></td><td><code>trap cleanup EXIT</code></td><td>Says: whatever happens, run the cleanup function when the script ends.</td><td>&quot;Last one out turns off the lights.&quot;</td><td class="text-sm">10, 42, 43</td></tr><tr data-tool="shell" data-text="shell look sort file | uniq -c sorts lines and counts how often each one appears. tallying votes. 10"><td><strong>shell</strong><br><span class="kind kind-look">look</span></td><td><code>sort file | uniq -c</code></td><td>Sorts lines and counts how often each one appears.</td><td>Tallying votes.</td><td class="text-sm">10</td></tr><tr data-tool="shell" data-text="shell change head -c 24 /dev/urandom | od -an -tx1 | tr -d ' \n' makes a random password: take 24 random bytes and write them as letters and numbers. rolling dice to pick a locker combination. fix-04"><td><strong>shell</strong><br><span class="kind kind-change">change</span></td><td><code>head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n'</code></td><td>Makes a random password: take 24 random bytes and write them as letters and numbers.</td><td>Rolling dice to pick a locker combination.</td><td class="text-sm">fix-04</td></tr></tbody></table></div>
+</section>
+    
+<section id="scripts" class="scroll-mt-6 border-t border-line py-12">
+  <p class="kicker">The lab</p>
+  <h2 class="font-display text-3xl font-extrabold sm:text-4xl">Every script, phase by phase</h2>
+  
+  <p class="lead">One task per script. Run the main lab from <code>scripts/</code> in number order, then the security lab from <code>security/</code>. For each script you get its task, what to look for, and the main commands inside it.</p>
+  <label class="mt-5 block text-sm font-bold" for="script-filter">Find a script</label>
+  <input type="search" id="script-filter" class="field mt-1 max-w-xl" placeholder="Try: rollback, canary, drain, check-05, trivy" autocomplete="off">
+  <p class="mt-2 text-sm text-muted" id="script-count" aria-live="polite"></p>
+  
+  <h3 class="mt-10 font-display text-2xl font-extrabold">Build the school</h3>
+  <p class="text-muted">Steps 01 to 05: a cluster, door signs and the greeters</p>
+  <div class="table-wrap"><table ><thead><tr><th>Script</th><th>Its one task</th><th>Main commands inside</th></tr></thead><tbody><tr class="script-row" data-text="01-check-tools.sh check your backpack. checks that docker, kind, kubectl, istioctl and curl are installed and that docker is running. it changes nothing. command -v &lt;tool&gt; docker info like this: before a field trip the teacher checks shoes, lunch and permission slips. no slip, no trip. look for: five lines that say ok, then the version of each tool."><td><code>01-check-tools.sh</code></td><td><strong>Check your backpack.</strong> Checks that Docker, kind, kubectl, istioctl and curl are installed and that Docker is running. It changes nothing.<p class="mt-1 text-sm text-muted">Like this: Before a field trip the teacher checks shoes, lunch and permission slips. No slip, no trip. Look for: Five lines that say OK, then the version of each tool.</p></td><td><code class="use">command -v &lt;tool&gt;</code><code class="use">docker info</code></td></tr><tr class="script-row" data-text="02-create-cluster.sh build the school. creates a kind cluster named school: one control-plane node and three worker nodes. kind create cluster --name school --config k8s/kind-cluster.yaml kubectl get nodes like this: one school office and three empty classrooms. look for: kubectl get nodes lists four nodes, all ready."><td><code>02-create-cluster.sh</code></td><td><strong>Build the school.</strong> Creates a kind cluster named <code>school</code>: one control-plane node and three worker nodes.<p class="mt-1 text-sm text-muted">Like this: One school office and three empty classrooms. Look for: <code>kubectl get nodes</code> lists four nodes, all <code>Ready</code>.</p></td><td><code class="use">kind create cluster --name school --config k8s/kind-cluster.yaml</code><code class="use">kubectl get nodes</code></td></tr><tr class="script-row" data-text="03-label-nodes.sh put signs on the doors. labels the workers: two get pool=apps speed=fast, one gets pool=spare speed=standard. kubectl label node school-worker pool=apps speed=fast --overwrite like this: hanging signs on classroom doors: classroom, has a smart board, spare room. look for: a table of nodes with pool and speed columns."><td><code>03-label-nodes.sh</code></td><td><strong>Put signs on the doors.</strong> Labels the workers: two get <code>pool=apps speed=fast</code>, one gets <code>pool=spare speed=standard</code>.<p class="mt-1 text-sm text-muted">Like this: Hanging signs on classroom doors: CLASSROOM, HAS A SMART BOARD, SPARE ROOM. Look for: A table of nodes with POOL and SPEED columns.</p></td><td><code class="use">kubectl label node school-worker pool=apps speed=fast --overwrite</code></td></tr><tr class="script-row" data-text="04-install-istio.sh hire the greeters. installs istio: the control plane (istiod) and the ingress gateway. istioctl install -y --set profile=default ... kubectl -n istio-system rollout status deployment/istiod like this: istiod is the head greeter who hands out instructions. the ingress gateway is the doorman at the front door. look for: two pods in istio-system, both running."><td><code>04-install-istio.sh</code></td><td><strong>Hire the greeters.</strong> Installs Istio: the control plane (<code>istiod</code>) and the ingress gateway.<p class="mt-1 text-sm text-muted">Like this: <code>istiod</code> is the head greeter who hands out instructions. The ingress gateway is the doorman at the front door. Look for: Two pods in <code>istio-system</code>, both Running.</p></td><td><code class="use">istioctl install -y --set profile=default ...</code><code class="use">kubectl -n istio-system rollout status deployment/istiod</code></td></tr><tr class="script-row" data-text="05-create-namespace.sh open a wing for the app. creates the school namespace with the label istio-injection=enabled. kubectl apply -f k8s/namespace.yaml like this: opening one wing of the building. every pod that moves in gets a helper standing next to it. look for: the namespace and its labels."><td><code>05-create-namespace.sh</code></td><td><strong>Open a wing for the app.</strong> Creates the <code>school</code> namespace with the label <code>istio-injection=enabled</code>.<p class="mt-1 text-sm text-muted">Like this: Opening one wing of the building. Every pod that moves in gets a helper standing next to it. Look for: The namespace and its labels.</p></td><td><code class="use">kubectl apply -f k8s/namespace.yaml</code></td></tr></tbody></table></div>
+  <h3 class="mt-10 font-display text-2xl font-extrabold">Open the store on Java 17</h3>
+  <p class="text-muted">Steps 06 to 10: images, the first version and the first traffic rule</p>
+  <div class="table-wrap"><table ><thead><tr><th>Script</th><th>Its one task</th><th>Main commands inside</th></tr></thead><tbody><tr class="script-row" data-text="06-build-images.sh bake three images. builds the same app three times: on java 17, 21 and 25. each image gets an exact tag such as school-store:1.0.0-java21. docker build --build-arg java_version=&lt;n&gt; -t school-store:1.0.0-java&lt;n&gt; app/ like this: three editions of one textbook. same lessons, newer paper. look for: docker images school-store lists three tags."><td><code>06-build-images.sh</code></td><td><strong>Bake three images.</strong> Builds the same app three times: on Java 17, 21 and 25. Each image gets an exact tag such as <code>school-store:1.0.0-java21</code>.<p class="mt-1 text-sm text-muted">Like this: Three editions of one textbook. Same lessons, newer paper. Look for: <code>docker images school-store</code> lists three tags.</p></td><td><code class="use">docker build --build-arg JAVA_VERSION=&lt;n&gt; -t school-store:1.0.0-java&lt;n&gt; app/</code></td></tr><tr class="script-row" data-text="07-load-images.sh carry the images in. copies the three images from your laptop into the kind nodes. kind load docker-image school-store:1.0.0-java&lt;n&gt; --name school like this: the delivery truck brings boxes from the warehouse to the store's back room. look for: three &quot;loaded&quot; messages."><td><code>07-load-images.sh</code></td><td><strong>Carry the images in.</strong> Copies the three images from your laptop into the kind nodes.<p class="mt-1 text-sm text-muted">Like this: The delivery truck brings boxes from the warehouse to the store's back room. Look for: Three &quot;loaded&quot; messages.</p></td><td><code class="use">kind load docker-image school-store:1.0.0-java&lt;n&gt; --name school</code></td></tr><tr class="script-row" data-text="08-deploy-java17.sh open the store on java 17. deploys two pods of the java 17 version, with the node affinity rule. kubectl apply -f generated/deployment-v17.yaml kubectl rollout status deployment/school-store-v17 like this: two cashiers start their shift, and the timetable says which rooms they may use. look for: both pods land on school-worker and school-worker2. school-worker3 stays empty."><td><code>08-deploy-java17.sh</code></td><td><strong>Open the store on Java 17.</strong> Deploys two pods of the Java 17 version, with the node affinity rule.<p class="mt-1 text-sm text-muted">Like this: Two cashiers start their shift, and the timetable says which rooms they may use. Look for: Both pods land on <code>school-worker</code> and <code>school-worker2</code>. <code>school-worker3</code> stays empty.</p></td><td><code class="use">kubectl apply -f generated/deployment-v17.yaml</code><code class="use">kubectl rollout status deployment/school-store-v17</code></td></tr><tr class="script-row" data-text="09-apply-routing.sh open the front door. creates the gateway, the destinationrule and the first virtualservice: 100% of traffic to java 17. kubectl apply -f k8s/gateway.yaml kubectl apply -f k8s/destination-rule.yaml kubectl apply -f generated/virtualservice.yaml like this: unlock the front door, hang name tags on the lanes, and hand the greeter the first card. look for: a bar that shows java 17  100%."><td><code>09-apply-routing.sh</code></td><td><strong>Open the front door.</strong> Creates the Gateway, the DestinationRule and the first VirtualService: 100% of traffic to Java 17.<p class="mt-1 text-sm text-muted">Like this: Unlock the front door, hang name tags on the lanes, and hand the greeter the first card. Look for: A bar that shows <code>Java 17  100%</code>.</p></td><td><code class="use">kubectl apply -f k8s/gateway.yaml</code><code class="use">kubectl apply -f k8s/destination-rule.yaml</code><code class="use">kubectl apply -f generated/virtualservice.yaml</code></td></tr><tr class="script-row" data-text="10-test-traffic.sh send pretend shoppers. sends 50 requests through the front door and counts which java version answered each one. it changes nothing. kubectl port-forward svc/istio-ingressgateway 18080:80 curl -s http://127.0.0.1:18080/ like this: fifty pretend shoppers walk in. you count who served them. look for: java 17 : 50 (100%) and one full answer from the app."><td><code>10-test-traffic.sh</code></td><td><strong>Send pretend shoppers.</strong> Sends 50 requests through the front door and counts which Java version answered each one. It changes nothing.<p class="mt-1 text-sm text-muted">Like this: Fifty pretend shoppers walk in. You count who served them. Look for: <code>Java 17 : 50 (100%)</code> and one full answer from the app.</p></td><td><code class="use">kubectl port-forward svc/istio-ingressgateway 18080:80</code><code class="use">curl -s http://127.0.0.1:18080/</code></td></tr></tbody></table></div>
+  <h3 class="mt-10 font-display text-2xl font-extrabold">Upgrade to Java 21</h3>
+  <p class="text-muted">Steps 11 to 14: beside, canary, promote, retire</p>
+  <div class="table-wrap"><table ><thead><tr><th>Script</th><th>Its one task</th><th>Main commands inside</th></tr></thead><tbody><tr class="script-row" data-text="11-deploy-java21.sh bring in java 21, with no shoppers. deploys the java 21 version next to java 17. it gets 0% of the traffic. kubectl apply -f generated/deployment-v21.yaml like this: new cashiers arrive and log in. the greeter's card still sends everyone to the old lane. look for: four pods (two per version) and a bar that still shows java 17  100%."><td><code>11-deploy-java21.sh</code></td><td><strong>Bring in Java 21, with no shoppers.</strong> Deploys the Java 21 version next to Java 17. It gets 0% of the traffic.<p class="mt-1 text-sm text-muted">Like this: New cashiers arrive and log in. The greeter's card still sends everyone to the old lane. Look for: Four pods (two per version) and a bar that still shows <code>Java 17  100%</code>.</p></td><td><code class="use">kubectl apply -f generated/deployment-v21.yaml</code></td></tr><tr class="script-row" data-text="12-canary-java21.sh taste test: 10%, then 50%. changes the split between java 17 and java 21. default 10%. run it again with 50. kubectl apply -f generated/virtualservice.yaml   # 90 / 10 like this: the free-sample table. a few shoppers try the new recipe before it goes on every shelf. look for: two bars, for example java 17  90% and java 21  10%."><td><code>12-canary-java21.sh</code></td><td><strong>Taste test: 10%, then 50%.</strong> Changes the split between Java 17 and Java 21. Default 10%. Run it again with <code>50</code>.<p class="mt-1 text-sm text-muted">Like this: The free-sample table. A few shoppers try the new recipe before it goes on every shelf. Look for: Two bars, for example <code>Java 17  90%</code> and <code>Java 21  10%</code>.</p></td><td><code class="use">kubectl apply -f generated/virtualservice.yaml   # 90 / 10</code></td></tr><tr class="script-row" data-text="13-promote-java21.sh promote java 21. sends 100% of traffic to java 21. java 17 keeps running with 0%. kubectl apply -f generated/virtualservice.yaml   # 100 / 0 like this: everyone to the new lane. the old lane stays open and staffed with no line: the hot backup. look for: java 21  100% and java 17    0%."><td><code>13-promote-java21.sh</code></td><td><strong>Promote Java 21.</strong> Sends 100% of traffic to Java 21. Java 17 keeps running with 0%.<p class="mt-1 text-sm text-muted">Like this: Everyone to the new lane. The old lane stays open and staffed with no line: the hot backup. Look for: <code>Java 21  100%</code> and <code>Java 17    0%</code>.</p></td><td><code class="use">kubectl apply -f generated/virtualservice.yaml   # 100 / 0</code></td></tr><tr class="script-row" data-text="14-retire-java17.sh retire java 17. removes the java 17 deployment. it refuses if java 17 still gets any traffic. kubectl delete deployment,poddisruptionbudget -l app=school-store,version=v17 like this: the old textbooks go to storage, but only after the new edition has been used for a while with no surprises. look for: only java 21 pods remain."><td><code>14-retire-java17.sh</code></td><td><strong>Retire Java 17.</strong> Removes the Java 17 Deployment. It refuses if Java 17 still gets any traffic.<p class="mt-1 text-sm text-muted">Like this: The old textbooks go to storage, but only after the new edition has been used for a while with no surprises. Look for: Only Java 21 pods remain.</p></td><td><code class="use">kubectl delete deployment,poddisruptionbudget -l app=school-store,version=v17</code></td></tr></tbody></table></div>
+  <h3 class="mt-10 font-display text-2xl font-extrabold">Upgrade to Java 25, then practice the rollback</h3>
+  <p class="text-muted">Steps 15 to 18: the same pattern, plus the fire drill</p>
+  <div class="table-wrap"><table ><thead><tr><th>Script</th><th>Its one task</th><th>Main commands inside</th></tr></thead><tbody><tr class="script-row" data-text="15-deploy-java25.sh bring in java 25, with no shoppers. deploys the java 25 version next to java 21. 0% of traffic. kubectl apply -f generated/deployment-v25.yaml like this: same as step 11. good upgrades are boring: the same small steps every time. look for: java 21 and java 25 pods side by side."><td><code>15-deploy-java25.sh</code></td><td><strong>Bring in Java 25, with no shoppers.</strong> Deploys the Java 25 version next to Java 21. 0% of traffic.<p class="mt-1 text-sm text-muted">Like this: Same as step 11. Good upgrades are boring: the same small steps every time. Look for: Java 21 and Java 25 pods side by side.</p></td><td><code class="use">kubectl apply -f generated/deployment-v25.yaml</code></td></tr><tr class="script-row" data-text="16-canary-java25.sh taste test java 25. changes the split between java 21 and java 25. default 10%. kubectl apply -f generated/virtualservice.yaml   # 90 / 10 like this: the sample table again. look for: java 21  90% and java 25  10%."><td><code>16-canary-java25.sh</code></td><td><strong>Taste test Java 25.</strong> Changes the split between Java 21 and Java 25. Default 10%.<p class="mt-1 text-sm text-muted">Like this: The sample table again. Look for: <code>Java 21  90%</code> and <code>Java 25  10%</code>.</p></td><td><code class="use">kubectl apply -f generated/virtualservice.yaml   # 90 / 10</code></td></tr><tr class="script-row" data-text="17-promote-java25.sh promote java 25. sends 100% to java 25. java 21 stays as the hot backup. kubectl apply -f generated/virtualservice.yaml   # 100 / 0 like this: everyone to the newest lane. look for: java 25  100% and java 21    0%."><td><code>17-promote-java25.sh</code></td><td><strong>Promote Java 25.</strong> Sends 100% to Java 25. Java 21 stays as the hot backup.<p class="mt-1 text-sm text-muted">Like this: Everyone to the newest lane. Look for: <code>Java 25  100%</code> and <code>Java 21    0%</code>.</p></td><td><code class="use">kubectl apply -f generated/virtualservice.yaml   # 100 / 0</code></td></tr><tr class="script-row" data-text="18-rollback-to-java21.sh roll back. sends 100% back to java 21. it refuses if java 21 has no ready pods. kubectl apply -f generated/virtualservice.yaml   # back to 100 / 0 like this: a fire drill. you practice on a calm day so that on a bad day everyone knows the way out. look for: java 21  100%, and the number of seconds it took."><td><code>18-rollback-to-java21.sh</code></td><td><strong>Roll back.</strong> Sends 100% back to Java 21. It refuses if Java 21 has no ready pods.<p class="mt-1 text-sm text-muted">Like this: A fire drill. You practice on a calm day so that on a bad day everyone knows the way out. Look for: <code>Java 21  100%</code>, and the number of seconds it took.</p></td><td><code class="use">kubectl apply -f generated/virtualservice.yaml   # back to 100 / 0</code></td></tr></tbody></table></div>
+  <h3 class="mt-10 font-display text-2xl font-extrabold">Day-2 support: nodes, affinity and settings</h3>
+  <p class="text-muted">Steps 19 to 25: the jobs you do after launch day</p>
+  <div class="table-wrap"><table ><thead><tr><th>Script</th><th>Its one task</th><th>Main commands inside</th></tr></thead><tbody><tr class="script-row" data-text="19-show-placement.sh show the seating chart. shows the nodes and their labels, which pod sits on which node, and the traffic split. it changes nothing. kubectl get nodes -l pool,speed kubectl get pods -o custom-columns=... like this: the seating chart on the classroom wall. look for: three small tables. run it whenever you wonder where things are."><td><code>19-show-placement.sh</code></td><td><strong>Show the seating chart.</strong> Shows the nodes and their labels, which pod sits on which node, and the traffic split. It changes nothing.<p class="mt-1 text-sm text-muted">Like this: The seating chart on the classroom wall. Look for: Three small tables. Run it whenever you wonder where things are.</p></td><td><code class="use">kubectl get nodes -L pool,speed</code><code class="use">kubectl get pods -o custom-columns=...</code></td></tr><tr class="script-row" data-text="20-change-node-labels.sh change a door sign. changes the pool label on one node. default: school-worker3 becomes pool=apps. kubectl label node &lt;node&gt; pool=&lt;pool&gt; --overwrite like this: turning the spare room into a classroom by changing its sign. look for: the sign changed, and nobody moved."><td><code>20-change-node-labels.sh</code></td><td><strong>Change a door sign.</strong> Changes the <code>pool</code> label on one node. Default: <code>school-worker3</code> becomes <code>pool=apps</code>.<p class="mt-1 text-sm text-muted">Like this: Turning the spare room into a classroom by changing its sign. Look for: The sign changed, and nobody moved.</p></td><td><code class="use">kubectl label node &lt;node&gt; pool=&lt;pool&gt; --overwrite</code></td></tr><tr class="script-row" data-text="21-change-node-affinity.sh change which rooms a class may use. changes the must-have rule of one deployment to another pool and moves its pods with a rolling update. kubectl get nodes -l pool=&lt;pool&gt; kubectl patch deployment &lt;name&gt; --type=json -p '[...]' kubectl rollout status ... like this: the class moves to the new wing one group at a time. nobody stands in the hallway. look for: the pods of that version now sit on the node with the new sign."><td><code>21-change-node-affinity.sh</code></td><td><strong>Change which rooms a class may use.</strong> Changes the must-have rule of one Deployment to another pool and moves its pods with a rolling update.<p class="mt-1 text-sm text-muted">Like this: The class moves to the new wing one group at a time. Nobody stands in the hallway. Look for: The pods of that version now sit on the node with the new sign.</p></td><td><code class="use">kubectl get nodes -l pool=&lt;pool&gt;</code><code class="use">kubectl patch deployment &lt;name&gt; --type=json -p '[...]'</code><code class="use">kubectl rollout status ...</code></td></tr><tr class="script-row" data-text="22-drain-node.sh empty a room for repairs. cordons and drains one node: closes it and moves its pods elsewhere. kubectl cordon &lt;node&gt; kubectl drain &lt;node&gt; --ignore-daemonsets --delete-emptydir-data like this: room closed sign on the door, then everyone inside is walked to another room. look for: the node shows schedulingdisabled and its pods now run on other nodes."><td><code>22-drain-node.sh</code></td><td><strong>Empty a room for repairs.</strong> Cordons and drains one node: closes it and moves its pods elsewhere.<p class="mt-1 text-sm text-muted">Like this: ROOM CLOSED sign on the door, then everyone inside is walked to another room. Look for: The node shows <code>SchedulingDisabled</code> and its pods now run on other nodes.</p></td><td><code class="use">kubectl cordon &lt;node&gt;</code><code class="use">kubectl drain &lt;node&gt; --ignore-daemonsets --delete-emptydir-data</code></td></tr><tr class="script-row" data-text="23-uncordon-node.sh reopen the room. uncordons the node so new pods may be placed on it again. kubectl uncordon &lt;node&gt; like this: taking the room closed sign down. look for: the node is ready again. pods that moved away do not come back by themselves."><td><code>23-uncordon-node.sh</code></td><td><strong>Reopen the room.</strong> Uncordons the node so new pods may be placed on it again.<p class="mt-1 text-sm text-muted">Like this: Taking the ROOM CLOSED sign down. Look for: The node is <code>Ready</code> again. Pods that moved away do not come back by themselves.</p></td><td><code class="use">kubectl uncordon &lt;node&gt;</code></td></tr><tr class="script-row" data-text="24-change-config.sh change a setting safely. creates a new configmap with a new &quot;today's special&quot; and points one version at it. the pods restart one at a time. kubectl apply -f generated/&lt;new configmap&gt;.yaml kubectl patch deployment &lt;name&gt; --type=json -p '[...]' like this: write a new chalkboard and swap the boards. the old board goes behind the counter, not in the trash. look for: the traffic test shows the new special in the app's answer."><td><code>24-change-config.sh</code></td><td><strong>Change a setting safely.</strong> Creates a NEW ConfigMap with a new &quot;today's special&quot; and points one version at it. The pods restart one at a time.<p class="mt-1 text-sm text-muted">Like this: Write a new chalkboard and swap the boards. The old board goes behind the counter, not in the trash. Look for: The traffic test shows the new special in the app's answer.</p></td><td><code class="use">kubectl apply -f generated/&lt;new configmap&gt;.yaml</code><code class="use">kubectl patch deployment &lt;name&gt; --type=json -p '[...]'</code></td></tr><tr class="script-row" data-text="25-undo-last-change.sh undo the last change. rewinds one deployment to how it was before its last change (kubectl rollout undo). kubectl rollout history deployment/&lt;name&gt; kubectl rollout undo deployment/&lt;name&gt; like this: the teacher flips the lesson plan back one page. look for: the change history, then the pods restarting with the previous settings."><td><code>25-undo-last-change.sh</code></td><td><strong>Undo the last change.</strong> Rewinds one Deployment to how it was before its last change (<code>kubectl rollout undo</code>).<p class="mt-1 text-sm text-muted">Like this: The teacher flips the lesson plan back one page. Look for: The change history, then the pods restarting with the previous settings.</p></td><td><code class="use">kubectl rollout history deployment/&lt;name&gt;</code><code class="use">kubectl rollout undo deployment/&lt;name&gt;</code></td></tr></tbody></table></div>
+  <h3 class="mt-10 font-display text-2xl font-extrabold">Helper scripts</h3>
+  <div class="table-wrap"><table ><thead><tr><th>Script</th><th>Its one task</th><th>Main commands inside</th></tr></thead><tbody><tr class="script-row" data-text="open-front-door.sh holds the front door open on http://localhost:8080 so you can use a browser. kubectl port-forward svc/istio-ingressgateway 8080:80 "><td><code>open-front-door.sh</code></td><td>Holds the front door open on <code>http://localhost:8080</code> so you can use a browser.</td><td><code class="use">kubectl port-forward svc/istio-ingressgateway 8080:80</code></td></tr><tr class="script-row" data-text="run-all-steps.sh runs steps 01 to 18 in order, pausing between them. auto=1 skips the pauses. runs steps 01 to 18, one after another "><td><code>run-all-steps.sh</code></td><td>Runs steps 01 to 18 in order, pausing between them. <code>AUTO=1</code> skips the pauses.</td><td><code class="use">runs steps 01 to 18, one after another</code></td></tr><tr class="script-row" data-text="99-cleanup.sh deletes the whole kind cluster. kind delete cluster --name school "><td><code>99-cleanup.sh</code></td><td>Deletes the whole kind cluster.</td><td><code class="use">kind delete cluster --name school</code></td></tr></tbody></table></div>
+  <p class="prose-p"><code>scripts/lib.sh</code> and <code>security/lib-security.sh</code> are not run by hand. They hold the shared settings and helper functions, such as <code>set_traffic</code>, which writes the greeter's card.</p>
+
+  <h3 class="mt-10 font-display text-2xl font-extrabold">Security lab: set up and look around</h3>
+  <p class="text-muted">The security lab deploys the Messy Store, an app that is unsafe on purpose, into its own <code>practice</code> namespace.</p>
+  <div class="table-wrap"><table ><thead><tr><th>Script</th><th>Its one task</th><th>Main commands inside</th></tr></thead><tbody><tr class="script-row" data-text="30-deploy-insecure-app.sh deploys the messy store. always starts from a fresh mess, so you can repeat the lab. docker tag ... school-store:latest kind load docker-image school-store:latest kubectl apply -f insecure/messy-store.yaml "><td><code>30-deploy-insecure-app.sh</code></td><td>Deploys the Messy Store. Always starts from a fresh mess, so you can repeat the lab.</td><td><code class="use">docker tag ... school-store:latest</code><code class="use">kind load docker-image school-store:latest</code><code class="use">kubectl apply -f insecure/messy-store.yaml</code></td></tr><tr class="script-row" data-text="31-deploy-visitors.sh deploys two harmless test pods that knock on doors: one with an istio id badge, one without. kubectl apply -f visitors/visitors.yaml "><td><code>31-deploy-visitors.sh</code></td><td>Deploys two harmless test pods that knock on doors: one with an Istio ID badge, one without.</td><td><code class="use">kubectl apply -f visitors/visitors.yaml</code></td></tr><tr class="script-row" data-text="32-pull-scanners.sh downloads the scanner images at exact versions and prints their fingerprints (digests). docker pull &lt;scanner image&gt; docker image inspect &lt;scanner image&gt; "><td><code>32-pull-scanners.sh</code></td><td>Downloads the scanner images at exact versions and prints their fingerprints (digests).</td><td><code class="use">docker pull &lt;scanner image&gt;</code><code class="use">docker image inspect &lt;scanner image&gt;</code></td></tr><tr class="script-row" data-text="33-knock-on-doors.sh asks both visitors to visit both apps and prints open or blocked. run it before and after fixes 08, 10 and 11. kubectl exec deployment/visitor-... -- java -cp /app knock &lt;address&gt; "><td><code>33-knock-on-doors.sh</code></td><td>Asks both visitors to visit both apps and prints OPEN or BLOCKED. Run it before and after fixes 08, 10 and 11.</td><td><code class="use">kubectl exec deployment/visitor-... -- java -cp /app Knock &lt;address&gt;</code></td></tr><tr class="script-row" data-text="50-check-all.sh the report card: runs every check and prints a score. runs every check-nn script and counts pass and fail "><td><code>50-check-all.sh</code></td><td>The report card: runs every check and prints a score.</td><td><code class="use">runs every check-NN script and counts PASS and FAIL</code></td></tr><tr class="script-row" data-text="99-remove-security-lab.sh removes everything the security lab created. the main lab keeps running. kubectl delete namespace practice visitors scanners "><td><code>99-remove-security-lab.sh</code></td><td>Removes everything the security lab created. The main lab keeps running.</td><td><code class="use">kubectl delete namespace practice visitors scanners</code></td></tr></tbody></table></div>
+  <h3 class="mt-10 font-display text-2xl font-extrabold">Security lab: six scanners</h3>
+  <p class="text-muted">A scanner only reports. It never changes anything.</p>
+  <div class="table-wrap"><table ><thead><tr><th>Script</th><th>Its one task</th><th>Main commands inside</th></tr></thead><tbody><tr class="script-row" data-text="40-scan-yaml-kube-linter.sh kube-linter. looks at: your yaml files, before they reach the cluster. docker run --rm -v &lt;folder&gt;:/scan:ro stackrox/kube-linter lint /scan like this: the teacher proofreads your essay before you hand it in."><td><code>40-scan-yaml-kube-linter.sh</code></td><td><strong>kube-linter.</strong> Looks at: Your YAML files, before they reach the cluster.<p class="mt-1 text-sm text-muted">Like this: The teacher proofreads your essay before you hand it in.</p></td><td><code class="use">docker run --rm -v &lt;folder&gt;:/scan:ro stackrox/kube-linter lint /scan</code></td></tr><tr class="script-row" data-text="41-scan-yaml-trivy.sh trivy (config). looks at: your yaml files, with a second checklist and severity levels. docker run --rm -v &lt;folder&gt;:/scan:ro aquasec/trivy config /scan like this: a second teacher proofreads too. each catches different things."><td><code>41-scan-yaml-trivy.sh</code></td><td><strong>Trivy (config).</strong> Looks at: Your YAML files, with a second checklist and severity levels.<p class="mt-1 text-sm text-muted">Like this: A second teacher proofreads too. Each catches different things.</p></td><td><code class="use">docker run --rm -v &lt;folder&gt;:/scan:ro aquasec/trivy config /scan</code></td></tr><tr class="script-row" data-text="42-scan-images-trivy.sh trivy (image). looks at: inside each image, for parts with publicly known holes (cves). docker save &lt;image&gt; -o image.tar docker run --rm ... aquasec/trivy image --input image.tar like this: checking every can against the product recall list."><td><code>42-scan-images-trivy.sh</code></td><td><strong>Trivy (image).</strong> Looks at: Inside each image, for parts with publicly known holes (CVEs).<p class="mt-1 text-sm text-muted">Like this: Checking every can against the product recall list.</p></td><td><code class="use">docker save &lt;image&gt; -o image.tar</code><code class="use">docker run --rm ... aquasec/trivy image --input image.tar</code></td></tr><tr class="script-row" data-text="43-scan-cluster-kubescape.sh kubescape. looks at: what is really running in the cluster, scored against a published checklist. kind get kubeconfig --internal docker run --rm --network kind ... kubescape scan framework nsa like this: the fire marshal walks the halls and tries the doors."><td><code>43-scan-cluster-kubescape.sh</code></td><td><strong>kubescape.</strong> Looks at: What is really running in the cluster, scored against a published checklist.<p class="mt-1 text-sm text-muted">Like this: The fire marshal walks the halls and tries the doors.</p></td><td><code class="use">kind get kubeconfig --internal</code><code class="use">docker run --rm --network kind ... kubescape scan framework nsa</code></td></tr><tr class="script-row" data-text="44-scan-nodes-kube-bench.sh kube-bench. looks at: how kubernetes itself is set up on one node (the cis benchmark). kubectl apply -f generated/kube-bench-job-&lt;node&gt;.yaml kubectl wait --for=condition=complete job/kube-bench kubectl logs job/kube-bench like this: the building inspector checks the wiring."><td><code>44-scan-nodes-kube-bench.sh</code></td><td><strong>kube-bench.</strong> Looks at: How Kubernetes itself is set up on one node (the CIS Benchmark).<p class="mt-1 text-sm text-muted">Like this: The building inspector checks the wiring.</p></td><td><code class="use">kubectl apply -f generated/kube-bench-job-&lt;node&gt;.yaml</code><code class="use">kubectl wait --for=condition=complete job/kube-bench</code><code class="use">kubectl logs job/kube-bench</code></td></tr><tr class="script-row" data-text="45-scan-pod-security.sh pod security dry run (built in). looks at: which running pods would break the baseline or restricted rule book. nothing to install. kubectl label --dry-run=server namespace &lt;ns&gt; pod-security.kubernetes.io/enforce=restricted like this: a fire drill: nobody is sent home, you just learn who would not have made it out."><td><code>45-scan-pod-security.sh</code></td><td><strong>Pod Security dry run (built in).</strong> Looks at: Which running pods would break the baseline or restricted rule book. Nothing to install.<p class="mt-1 text-sm text-muted">Like this: A fire drill: nobody is sent home, you just learn who would not have made it out.</p></td><td><code class="use">kubectl label --dry-run=server namespace &lt;ns&gt; pod-security.kubernetes.io/enforce=restricted</code></td></tr></tbody></table></div>
+  <h3 class="mt-10 font-display text-2xl font-extrabold">Security lab: eleven problems, one check and one fix each</h3>
+  <p class="text-muted">A check prints PASS or FAIL and changes nothing. A fix changes one thing and then runs its check again.</p>
+  <div class="table-wrap"><table ><thead><tr><th>Script</th><th>Its one task</th><th>Main commands inside</th></tr></thead><tbody><tr class="script-row" data-text="check-01-runs-as-root.sh find problem 01: runs as root. the app runs as the all-powerful user. kubectl get deployment messy-store -o jsonpath='{...securitycontext.runasuser}' like this: a student carrying the principal's master key."><td><code>check-01-runs-as-root.sh</code></td><td><strong>Find problem 01: Runs as root.</strong> The app runs as the all-powerful user.<p class="mt-1 text-sm text-muted">Like this: A student carrying the principal's master key.</p></td><td><code class="use">kubectl get deployment messy-store -o jsonpath='{...securityContext.runAsUser}'</code></td></tr><tr class="script-row" data-text="fix-01-runs-as-root.sh fix problem 01. sets runasnonroot: true and user 10001. kubectl patch deployment messy-store --patch-file fixes/01-run-as-normal-user.patch.yaml "><td><code>fix-01-runs-as-root.sh</code></td><td><strong>Fix problem 01.</strong> Sets <code>runAsNonRoot: true</code> and user 10001.</td><td><code class="use">kubectl patch deployment messy-store --patch-file fixes/01-run-as-normal-user.patch.yaml</code></td></tr><tr class="script-row" data-text="check-02-too-much-power.sh find problem 02: too much power. privileged, may gain more power, keeps every special permission, can rewrite its own files. kubectl get deployment messy-store -o jsonpath='{...securitycontext.privileged}' like this: a new cashier with keys to the safe, the truck and the manager's office."><td><code>check-02-too-much-power.sh</code></td><td><strong>Find problem 02: Too much power.</strong> Privileged, may gain more power, keeps every special permission, can rewrite its own files.<p class="mt-1 text-sm text-muted">Like this: A new cashier with keys to the safe, the truck and the manager's office.</p></td><td><code class="use">kubectl get deployment messy-store -o jsonpath='{...securityContext.privileged}'</code></td></tr><tr class="script-row" data-text="fix-02-too-much-power.sh fix problem 02. not privileged, no escalation, drop all capabilities, default seccomp, read-only files. kubectl patch deployment messy-store --patch-file fixes/02-take-away-extra-powers.patch.yaml "><td><code>fix-02-too-much-power.sh</code></td><td><strong>Fix problem 02.</strong> Not privileged, no escalation, drop ALL capabilities, default seccomp, read-only files.</td><td><code class="use">kubectl patch deployment messy-store --patch-file fixes/02-take-away-extra-powers.patch.yaml</code></td></tr><tr class="script-row" data-text="check-03-host-path.sh find problem 03: reaches into the node. mounts the node's whole disk (hostpath /). kubectl get deployment messy-store -o jsonpath='{...volumes[].hostpath.path}' like this: one student with a key to every locker in the hallway."><td><code>check-03-host-path.sh</code></td><td><strong>Find problem 03: Reaches into the node.</strong> Mounts the node's whole disk (<code>hostPath /</code>).<p class="mt-1 text-sm text-muted">Like this: One student with a key to every locker in the hallway.</p></td><td><code class="use">kubectl get deployment messy-store -o jsonpath='{...volumes[*].hostPath.path}'</code></td></tr><tr class="script-row" data-text="fix-03-host-path.sh fix problem 03. removes the hostpath volume. kubectl patch deployment messy-store --patch-file fixes/03-remove-host-path.patch.yaml "><td><code>fix-03-host-path.sh</code></td><td><strong>Fix problem 03.</strong> Removes the hostPath volume.</td><td><code class="use">kubectl patch deployment messy-store --patch-file fixes/03-remove-host-path.patch.yaml</code></td></tr><tr class="script-row" data-text="check-04-plain-text-secret.sh find problem 04: password on the notice board. a password sits in a configmap as plain text. kubectl get configmaps -o go-template=...   # list every key, look for secret-like names like this: the locker combination written on the hallway whiteboard."><td><code>check-04-plain-text-secret.sh</code></td><td><strong>Find problem 04: Password on the notice board.</strong> A password sits in a ConfigMap as plain text.<p class="mt-1 text-sm text-muted">Like this: The locker combination written on the hallway whiteboard.</p></td><td><code class="use">kubectl get configmaps -o go-template=...   # list every key, look for secret-like names</code></td></tr><tr class="script-row" data-text="fix-04-plain-text-secret.sh fix problem 04. new random password in a secret, mounted as a read-only file. kubectl create secret generic messy-store-db --from-file=db_password=/dev/stdin kubectl patch configmap ... (remove the old password) kubectl patch deployment ... --patch-file fixes/04-mount-secret-as-file.patch.yaml "><td><code>fix-04-plain-text-secret.sh</code></td><td><strong>Fix problem 04.</strong> New random password in a Secret, mounted as a read-only file.</td><td><code class="use">kubectl create secret generic messy-store-db --from-file=DB_PASSWORD=/dev/stdin</code><code class="use">kubectl patch configmap ... (remove the old password)</code><code class="use">kubectl patch deployment ... --patch-file fixes/04-mount-secret-as-file.patch.yaml</code></td></tr><tr class="script-row" data-text="check-05-service-account.sh find problem 05: badge that opens everything. uses the shared default service account, which was made cluster-admin, and carries an api key it never uses. kubectl auth can-i '' '' --as=system:serviceaccount:practice:&lt;badge&gt; like this: a visitor badge that opens the server room and the safe."><td><code>check-05-service-account.sh</code></td><td><strong>Find problem 05: Badge that opens everything.</strong> Uses the shared default service account, which was made cluster-admin, and carries an API key it never uses.<p class="mt-1 text-sm text-muted">Like this: A visitor badge that opens the server room and the safe.</p></td><td><code class="use">kubectl auth can-i '*' '*' --as=system:serviceaccount:practice:&lt;badge&gt;</code></td></tr><tr class="script-row" data-text="fix-05-service-account.sh fix problem 05. own service account with no powers; deletes the cluster-admin binding. kubectl apply -f fixes/05-own-service-account.yaml kubectl delete clusterrolebinding messy-store-is-cluster-admin "><td><code>fix-05-service-account.sh</code></td><td><strong>Fix problem 05.</strong> Own service account with no powers; deletes the cluster-admin binding.</td><td><code class="use">kubectl apply -f fixes/05-own-service-account.yaml</code><code class="use">kubectl delete clusterrolebinding messy-store-is-cluster-admin</code></td></tr><tr class="script-row" data-text="check-06-resource-limits.sh find problem 06: no limits. no requests and no memory limit. kubectl get deployment messy-store -o jsonpath='{...resources.limits.memory}' like this: one shopper filling ten carts and blocking every aisle."><td><code>check-06-resource-limits.sh</code></td><td><strong>Find problem 06: No limits.</strong> No requests and no memory limit.<p class="mt-1 text-sm text-muted">Like this: One shopper filling ten carts and blocking every aisle.</p></td><td><code class="use">kubectl get deployment messy-store -o jsonpath='{...resources.limits.memory}'</code></td></tr><tr class="script-row" data-text="fix-06-resource-limits.sh fix problem 06. sets requests and a memory limit, plus a limitrange for the namespace. kubectl patch deployment ... --patch-file fixes/06-resource-limits.patch.yaml kubectl apply -f fixes/06-limit-range.yaml "><td><code>fix-06-resource-limits.sh</code></td><td><strong>Fix problem 06.</strong> Sets requests and a memory limit, plus a LimitRange for the namespace.</td><td><code class="use">kubectl patch deployment ... --patch-file fixes/06-resource-limits.patch.yaml</code><code class="use">kubectl apply -f fixes/06-limit-range.yaml</code></td></tr><tr class="script-row" data-text="check-07-image-tag.sh find problem 07: mystery image. the image tag is latest. kubectl get deployment messy-store -o jsonpath='{...containers[0].image}' like this: a can with the label torn off. it might be soup. it might be paint."><td><code>check-07-image-tag.sh</code></td><td><strong>Find problem 07: Mystery image.</strong> The image tag is <code>latest</code>.<p class="mt-1 text-sm text-muted">Like this: A can with the label torn off. It might be soup. It might be paint.</p></td><td><code class="use">kubectl get deployment messy-store -o jsonpath='{...containers[0].image}'</code></td></tr><tr class="script-row" data-text="fix-07-image-tag.sh fix problem 07. switches to the exact tag school-store:1.0.0-java25. kubectl patch deployment ... --patch-file fixes/07-exact-image-tag.patch.yaml "><td><code>fix-07-image-tag.sh</code></td><td><strong>Fix problem 07.</strong> Switches to the exact tag <code>school-store:1.0.0-java25</code>.</td><td><code class="use">kubectl patch deployment ... --patch-file fixes/07-exact-image-tag.patch.yaml</code></td></tr><tr class="script-row" data-text="check-08-open-network.sh find problem 08: no walls. no networkpolicy: every pod in the cluster can walk in. kubectl -n practice get networkpolicies like this: classrooms with no doors."><td><code>check-08-open-network.sh</code></td><td><strong>Find problem 08: No walls.</strong> No NetworkPolicy: every pod in the cluster can walk in.<p class="mt-1 text-sm text-muted">Like this: Classrooms with no doors.</p></td><td><code class="use">kubectl -n practice get networkpolicies</code></td></tr><tr class="script-row" data-text="fix-08-open-network.sh fix problem 08. default-deny policy, plus one policy that lets only the school store in. kubectl apply -f fixes/08-network-default-deny.yaml kubectl apply -f fixes/08-network-allow-school-store.yaml "><td><code>fix-08-open-network.sh</code></td><td><strong>Fix problem 08.</strong> Default-deny policy, plus one policy that lets only the School Store in.</td><td><code class="use">kubectl apply -f fixes/08-network-default-deny.yaml</code><code class="use">kubectl apply -f fixes/08-network-allow-school-store.yaml</code></td></tr><tr class="script-row" data-text="check-09-pod-security.sh find problem 09: nothing stops the next mess. the namespace enforces no pod safety rules. kubectl get namespace practice -o jsonpath='{.metadata.labels...enforce}' like this: cleaning one messy locker instead of having a locker rule."><td><code>check-09-pod-security.sh</code></td><td><strong>Find problem 09: Nothing stops the next mess.</strong> The namespace enforces no pod safety rules.<p class="mt-1 text-sm text-muted">Like this: Cleaning one messy locker instead of having a locker rule.</p></td><td><code class="use">kubectl get namespace practice -o jsonpath='{.metadata.labels...enforce}'</code></td></tr><tr class="script-row" data-text="fix-09-pod-security.sh fix problem 09. labels the namespace to enforce the restricted standard, then proves it by trying to sneak in an unsafe pod. kubectl label namespace practice pod-security.kubernetes.io/enforce=restricted ... kubectl run sneaky-pod --privileged --dry-run=server "><td><code>fix-09-pod-security.sh</code></td><td><strong>Fix problem 09.</strong> Labels the namespace to enforce the <code>restricted</code> standard, then proves it by trying to sneak in an unsafe pod.</td><td><code class="use">kubectl label namespace practice pod-security.kubernetes.io/enforce=restricted ...</code><code class="use">kubectl run sneaky-pod --privileged --dry-run=server</code></td></tr><tr class="script-row" data-text="check-10-mesh-encryption.sh find problem 10: postcards instead of envelopes. the school store still accepts plain traffic from pods with no id badge. kubectl -n school get peerauthentications -o jsonpath='{...mtls.mode}' like this: passing notes on open postcards."><td><code>check-10-mesh-encryption.sh</code></td><td><strong>Find problem 10: Postcards instead of envelopes.</strong> The School Store still accepts plain traffic from pods with no ID badge.<p class="mt-1 text-sm text-muted">Like this: Passing notes on open postcards.</p></td><td><code class="use">kubectl -n school get peerauthentications -o jsonpath='{...mtls.mode}'</code></td></tr><tr class="script-row" data-text="fix-10-mesh-encryption.sh fix problem 10. strict mutual tls for the school namespace. kubectl apply -f fixes/10-mesh-strict-mtls.yaml "><td><code>fix-10-mesh-encryption.sh</code></td><td><strong>Fix problem 10.</strong> Strict mutual TLS for the <code>school</code> namespace.</td><td><code class="use">kubectl apply -f fixes/10-mesh-strict-mtls.yaml</code></td></tr><tr class="script-row" data-text="check-11-mesh-access.sh find problem 11: no guest list. any pod in the mesh may call the school store. kubectl -n school get authorizationpolicies like this: everyone has a student id. that does not mean everyone may enter the teachers' lounge."><td><code>check-11-mesh-access.sh</code></td><td><strong>Find problem 11: No guest list.</strong> Any pod in the mesh may call the School Store.<p class="mt-1 text-sm text-muted">Like this: Everyone has a student ID. That does not mean everyone may enter the teachers' lounge.</p></td><td><code class="use">kubectl -n school get authorizationpolicies</code></td></tr><tr class="script-row" data-text="fix-11-mesh-access.sh fix problem 11. an authorizationpolicy that lets only the front door call the store. kubectl apply -f fixes/11-mesh-allow-front-door-only.yaml "><td><code>fix-11-mesh-access.sh</code></td><td><strong>Fix problem 11.</strong> An AuthorizationPolicy that lets only the front door call the store.</td><td><code class="use">kubectl apply -f fixes/11-mesh-allow-front-door-only.yaml</code></td></tr><tr class="script-row" data-text="check-template.sh a starting point for writing your own check. files named check-nn-.sh join the report card automatically. a starting point for your own check "><td><code>check-template.sh</code></td><td>A starting point for writing your own check. Files named <code>check-NN-*.sh</code> join the report card automatically.</td><td><code class="use">a starting point for your own check</code></td></tr></tbody></table></div>
+</section>
+    
+<section id="yaml" class="scroll-mt-6 border-t border-line py-12">
+  <p class="kicker">The wish lists</p>
+  <h2 class="font-display text-3xl font-extrabold sm:text-4xl">The YAML files, and what each one asks for</h2>
+  
+  <p class="lead">A YAML file is a written wish: a description of something you want to exist. The commands above hand these files to the cluster.</p>
+  <div class="table-wrap"><table ><thead><tr><th>File</th><th>What it asks for</th><th>Kind of object</th></tr></thead><tbody><tr><td><code>k8s/kind-cluster.yaml</code></td><td>The floor plan: one control-plane node and three workers.</td><td>kind</td></tr><tr><td><code>k8s/namespace.yaml</code></td><td>The <code>school</code> namespace, labeled so Istio adds a sidecar to every pod.</td><td>Namespace</td></tr><tr><td><code>k8s/service-account.yaml</code></td><td>The School Store's own ID badge, with no API key.</td><td>ServiceAccount</td></tr><tr><td><code>k8s/configmap.yaml</code></td><td>Today's special. Versioned (<code>-v1</code>) and immutable.</td><td>ConfigMap</td></tr><tr><td><code>k8s/service.yaml</code></td><td>The CHECKOUT sign: one name in front of every version's pods.</td><td>Service</td></tr><tr><td><code>k8s/deployment.template.yaml</code></td><td>The heart of the lab: 2 pods, the node affinity rule, spreading, health checks, limits and safety settings. <code>__JAVA__</code> is replaced with 17, 21 or 25.</td><td>Deployment + PodDisruptionBudget</td></tr><tr><td><code>k8s/gateway.yaml</code></td><td>The front door.</td><td>Istio Gateway</td></tr><tr><td><code>k8s/destination-rule.yaml</code></td><td>Name tags for the three lanes: <code>v17</code>, <code>v21</code>, <code>v25</code>.</td><td>Istio DestinationRule</td></tr><tr><td><code>generated/virtualservice.yaml</code></td><td>The greeter's card with the percentages. Written fresh by every traffic script.</td><td>Istio VirtualService</td></tr><tr><td><code>security/insecure/messy-store.yaml</code></td><td>The practice target with nine problems built in. Never use it anywhere else.</td><td>Namespace, ConfigMap, ClusterRoleBinding, Deployment, Service</td></tr><tr><td><code>security/fixes/*.yaml</code></td><td>One small file per fix: patches and policies.</td><td>Patches, NetworkPolicy, LimitRange, PeerAuthentication, AuthorizationPolicy</td></tr></tbody></table></div>
+  <p class="prose-p">Every one of these files starts with a comment block that explains it in plain words. Twenty more small examples, and a five-move recipe for writing your own, are in <code>examples/</code>: copy, change, rehearse with <code>--dry-run=server</code>, apply, check.</p>
+</section>
+    
+<section id="security" class="scroll-mt-6 border-t border-line py-12">
+  <p class="kicker">Staying safe</p>
+  <h2 class="font-display text-3xl font-extrabold sm:text-4xl">Security in plain words</h2>
+  
+  <p class="lead">Security is easier with a target to practice on. The security lab deploys the <strong>Messy Store</strong>: a copy of the app with nine safety problems built in, in its own <code>practice</code> namespace. Two more problems live in the mesh around the real School Store.</p><p class="prose-p">Then the work follows one rhythm, again and again: <strong>find</strong> a problem with a scanner or a check script, <strong>fix</strong> it with one script, and <strong>check</strong> again. Every check and every fix is its own small script, so you always know what changed.</p>
+  <h3 class="mt-10 font-display text-2xl font-extrabold">Seven security needs</h3>
+  <div class="table-wrap"><table ><thead><tr><th>Need</th><th>What it means</th><th>Like this</th><th>In the lab</th></tr></thead><tbody><tr><td><strong>Safe pods</strong></td><td>Apps run with the fewest powers that still let them work.</td><td>A new cashier does not get the keys to the safe on day one.</td><td>Checks 01, 02, 03, 06</td></tr><tr><td><strong>Trusted images</strong></td><td>You know exactly what is in each box, and it has no known holes.</td><td>Every can has a label and is checked against the recall list.</td><td>Check 07, scan 42</td></tr><tr><td><strong>Kept secrets</strong></td><td>Passwords are stored and handed out carefully.</td><td>The safe combination is not on the notice board.</td><td>Check 04</td></tr><tr><td><strong>Small badges</strong></td><td>Each app's ID badge opens only the doors it needs. This is called least privilege.</td><td>A library card does not open the gym.</td><td>Check 05</td></tr><tr><td><strong>Walls and guest lists</strong></td><td>Apps can only talk to the apps they need to, and traffic is sealed.</td><td>Classrooms have doors, and notes travel in sealed envelopes.</td><td>Checks 08, 10, 11</td></tr><tr><td><strong>Guard rails</strong></td><td>The cluster itself refuses unsafe things, so the next mistake never starts.</td><td>A school rule about lockers beats cleaning one messy locker.</td><td>Check 09, scan 45</td></tr><tr><td><strong>A sound building</strong></td><td>Kubernetes itself is set up safely.</td><td>The building inspector checks wiring and fire doors.</td><td>Scans 43, 44</td></tr></tbody></table></div>
+  <h3 class="mt-10 font-display text-2xl font-extrabold">Four things worth knowing</h3>
+  <div class="mt-3 space-y-3"><details class="card"><summary class="cursor-pointer font-bold">Pin your scanners too</summary><p class="mt-2">In March 2026 attackers pushed a bad image under the <code>latest</code> tag of the Trivy scanner. The lesson applies to every image you run, scanners included: use an exact version, and for real pipelines pin the digest (<code>image@sha256:...</code>). <code>32-pull-scanners.sh</code> prints the digests of what it pulled so you can record them.</p></details><details class="card"><summary class="cursor-pointer font-bold">Istio and the pod rule books</summary><p class="mt-2">Istio's sidecar setup adds a small helper container (<code>istio-init</code>) that needs network powers. The <code>baseline</code> and <code>restricted</code> rule books forbid those, so a namespace with sidecars cannot simply be set to <code>restricted</code>. That is why the lab enforces <code>restricted</code> on the <code>practice</code> namespace (no sidecars) and not on <code>school</code>. Installing Istio with its CNI plugin removes the helper and lifts this limit.</p></details><details class="card"><summary class="cursor-pointer font-bold">A Secret is not a safe</summary><p class="mt-2">A Kubernetes Secret is only lightly wrapped (base64). It is better than a ConfigMap because access to Secrets can be limited separately and the cluster can encrypt them on disk, but both of those must be switched on and kept tight. Larger teams keep the real values in a vault outside the cluster.</p></details><details class="card"><summary class="cursor-pointer font-bold">Layers on purpose</summary><p class="mt-2">Fix 08 (network wall), fix 10 (sealed envelopes) and fix 11 (guest list) overlap. That is the point. If one layer is misconfigured, the next one still holds. It is called defense in depth.</p></details></div>
+</section>
+    
+<section id="support" class="scroll-mt-6 border-t border-line py-12">
+  <p class="kicker">After launch day</p>
+  <h2 class="font-display text-3xl font-extrabold sm:text-4xl">Support guide: seven playbooks</h2>
+  
+  <p class="lead">The jobs you will be asked to do, each with the same four parts: before you start, the steps, how to check, and how to undo.</p>
+  <div class="mt-6 space-y-3">
+    
+    <details class="card">
+      <summary class="cursor-pointer font-display text-xl font-extrabold">Upgrade an image</summary>
+      <p class="mt-2 text-muted">When: A new app build or a new base image (for example a newer Java).</p>
+      <p class="mt-3 font-bold">Before you start</p><ul class="list"><li>Build the image with a new, exact tag. Scan it (<code>42-scan-images-trivy.sh</code>).</li><li>Write down the rollback command and the bake time before you start.</li><li>Check the current state: <code>19-show-placement.sh</code>.</li></ul>
+      <p class="mt-3 font-bold">Steps</p><ol class="list numbered"><li>Deploy the new version beside the old one (0% traffic).</li><li>Canary 10%, test. Then 50%, test.</li><li>Promote to 100%. Keep the old version as the hot backup.</li><li>After the bake time, retire the old version.</li></ol>
+      <p class="mt-3"><strong>Check:</strong> <code>10-test-traffic.sh</code> after every change. No <code>No answer</code> lines, no pod restarts.</p>
+      <p class="mt-1"><strong>Undo:</strong> Send 100% back to the old version (step 18 style). It takes seconds because the old pods are still running.</p>
+    </details>
+    <details class="card">
+      <summary class="cursor-pointer font-display text-xl font-extrabold">Roll back a bad version</summary>
+      <p class="mt-2 text-muted">When: Errors or slowness after a traffic change.</p>
+      <p class="mt-3 font-bold">Before you start</p><ul class="list"><li>Do not investigate first. Move the shoppers first.</li></ul>
+      <p class="mt-3 font-bold">Steps</p><ol class="list numbered"><li>Send 100% of traffic to the previous version.</li><li>Confirm with the traffic test.</li><li>Leave the bad version running at 0% and study its logs.</li><li>Fix, build a new tag, and start the upgrade again from the canary.</li></ol>
+      <p class="mt-3"><strong>Check:</strong> The traffic test shows only the old version.</p>
+      <p class="mt-1"><strong>Undo:</strong> Promote again when the fixed version is ready.</p>
+    </details>
+    <details class="card">
+      <summary class="cursor-pointer font-display text-xl font-extrabold">Move an app to other nodes</summary>
+      <p class="mt-2 text-muted">When: New hardware, a new node pool, or separating apps.</p>
+      <p class="mt-3 font-bold">Before you start</p><ul class="list"><li>Label the new nodes and count them: <code>kubectl get nodes -l pool=&lt;name&gt;</code>. You want at least two.</li><li>Make sure the new nodes have room for the pods.</li></ul>
+      <p class="mt-3 font-bold">Steps</p><ol class="list numbered"><li>Change the rule on the hot backup first, if there is one.</li><li>Change the rule on the live version (<code>21-change-node-affinity.sh</code>). Pods move one at a time.</li><li>Remove the old label from the old nodes when nothing needs it.</li></ol>
+      <p class="mt-3"><strong>Check:</strong> <code>19-show-placement.sh</code> shows the pods on the new nodes. Traffic test is clean.</p>
+      <p class="mt-1"><strong>Undo:</strong> <code>25-undo-last-change.sh &lt;version&gt;</code>.</p>
+    </details>
+    <details class="card">
+      <summary class="cursor-pointer font-display text-xl font-extrabold">Add or relabel a node</summary>
+      <p class="mt-2 text-muted">When: The pool needs more room, or a node changes its job.</p>
+      <p class="mt-3 font-bold">Before you start</p><ul class="list"><li>Check which rules read the label you are about to change.</li></ul>
+      <p class="mt-3 font-bold">Steps</p><ol class="list numbered"><li><code>kubectl label node &lt;node&gt; pool=&lt;name&gt; --overwrite</code> (or <code>20-change-node-labels.sh</code>).</li><li>Remember: running pods do not move. Restart a Deployment if you want it to use the new node: <code>kubectl -n school rollout restart deployment/&lt;name&gt;</code>.</li></ol>
+      <p class="mt-3"><strong>Check:</strong> <code>kubectl get nodes -L pool,speed</code>.</p>
+      <p class="mt-1"><strong>Undo:</strong> Label it back.</p>
+    </details>
+    <details class="card">
+      <summary class="cursor-pointer font-display text-xl font-extrabold">Take a node out for maintenance</summary>
+      <p class="mt-2 text-muted">When: Patching, repairs or replacing a node.</p>
+      <p class="mt-3 font-bold">Before you start</p><ul class="list"><li>Check that every app on the node is allowed on at least one other open node.</li><li>Check the budgets: <code>kubectl get pdb -A</code>.</li></ul>
+      <p class="mt-3 font-bold">Steps</p><ol class="list numbered"><li>Drain the node (<code>22-drain-node.sh</code>).</li><li>Do the work.</li><li>Reopen it (<code>23-uncordon-node.sh</code>).</li></ol>
+      <p class="mt-3"><strong>Check:</strong> Traffic test stays clean during the drain.</p>
+      <p class="mt-1"><strong>Undo:</strong> Uncordon at any time.</p>
+    </details>
+    <details class="card">
+      <summary class="cursor-pointer font-display text-xl font-extrabold">Change a setting</summary>
+      <p class="mt-2 text-muted">When: A config value needs to change.</p>
+      <p class="mt-3 font-bold">Before you start</p><ul class="list"><li>One change at a time. Never an image change and a config change together: you could not tell which one broke things.</li></ul>
+      <p class="mt-3 font-bold">Steps</p><ol class="list numbered"><li>Create a new ConfigMap with a new name (<code>24-change-config.sh</code>).</li><li>Point the Deployment at it. Pods restart one at a time.</li><li>Delete old ConfigMaps only when no version uses them.</li></ol>
+      <p class="mt-3"><strong>Check:</strong> The traffic test shows the new value.</p>
+      <p class="mt-1"><strong>Undo:</strong> <code>25-undo-last-change.sh &lt;version&gt;</code>. The old ConfigMap is still there.</p>
+    </details>
+    <details class="card">
+      <summary class="cursor-pointer font-display text-xl font-extrabold">Find and fix a security problem</summary>
+      <p class="mt-2 text-muted">When: A scanner or a check reports something, or as a regular review.</p>
+      <p class="mt-3 font-bold">Before you start</p><ul class="list"><li>Run the report card (<code>50-check-all.sh</code>) and one scanner of each kind.</li></ul>
+      <p class="mt-3 font-bold">Steps</p><ol class="list numbered"><li>Pick the worst problem first: CRITICAL and HIGH before the rest.</li><li>Run its check by itself to read why it matters.</li><li>Apply one fix. Wait for the rollout.</li><li>Run the check again, then the traffic test.</li></ol>
+      <p class="mt-3"><strong>Check:</strong> The check says PASS and the app still answers.</p>
+      <p class="mt-1"><strong>Undo:</strong> <code>kubectl -n &lt;namespace&gt; rollout undo deployment/&lt;name&gt;</code> for pod changes; <code>kubectl delete -f &lt;policy file&gt;</code> for a policy.</p>
+    </details>
+  </div>
+</section>
+    
+<section id="practices" class="scroll-mt-6 border-t border-line py-12">
+  <p class="kicker">Good habits</p>
+  <h2 class="font-display text-3xl font-extrabold sm:text-4xl">Best practices, with the reason for each</h2>
+  
+  
+  <h3 class="mt-10 font-display text-2xl font-extrabold">Node affinity</h3>
+  <ul class="mt-3 space-y-2"><li class="rule"><strong>Use must-have rules only for real must-haves.</strong> <span class="text-muted">Every hard rule is one more way for a pod to end up with no room at all.</span></li><li class="rule"><strong>Always have at least two nodes that match a must-have rule.</strong> <span class="text-muted">With one, a single broken node or a drain stops the app.</span></li><li class="rule"><strong>Count before you change: <code>kubectl get nodes -l key=value</code>.</strong> <span class="text-muted">Zero matches means Pending pods.</span></li><li class="rule"><strong>Spread copies out with topology spread constraints.</strong> <span class="text-muted">Do not put all the cashiers on one lane.</span></li><li class="rule"><strong>Remember that labels on nodes do not move running pods.</strong> <span class="text-muted">Plan a rollout or a drain when pods must actually move.</span></li><li class="rule"><strong>Keep label names few, clear and written down.</strong> <span class="text-muted">A typo in a label matches nothing, silently.</span></li><li class="rule"><strong>Use a taint as well when a node must be reserved.</strong> <span class="text-muted">Affinity pulls your pods in. Only a taint keeps other pods out.</span></li><li class="rule"><strong>When a pod is Pending, read the Events from <code>kubectl describe pod</code>.</strong> <span class="text-muted">It says exactly which rule no node could satisfy.</span></li></ul>
+  <h3 class="mt-10 font-display text-2xl font-extrabold">Upgrading images</h3>
+  <ul class="mt-3 space-y-2"><li class="rule"><strong>Exact tags, never <code>latest</code>. Digests for real pipelines.</strong> <span class="text-muted">You must be able to say what is running and go back to the one before.</span></li><li class="rule"><strong>One change at a time.</strong> <span class="text-muted">17 to 21, then 21 to 25. Image or config, not both.</span></li><li class="rule"><strong>Start the new version beside the old one.</strong> <span class="text-muted">Replacing means the first user is your test.</span></li><li class="rule"><strong>Canary in stages and test after each.</strong> <span class="text-muted">A problem found at 10% hurt few people.</span></li><li class="rule"><strong>Keep a hot backup at full size during the bake time.</strong> <span class="text-muted">A one-pod backup cannot carry the whole store.</span></li><li class="rule"><strong>Write the rollback command down first, and practice it.</strong> <span class="text-muted">On a bad day nobody should be inventing it.</span></li><li class="rule"><strong>Readiness probes on every app.</strong> <span class="text-muted">Traffic should only reach pods that said they are ready.</span></li><li class="rule"><strong><code>maxUnavailable: 0</code> and a PodDisruptionBudget.</strong> <span class="text-muted">Never fewer cashiers than you planned for.</span></li><li class="rule"><strong>At most two versions running.</strong> <span class="text-muted">Live plus one backup. More is confusion.</span></li><li class="rule"><strong>Rebuild and rescan images regularly.</strong> <span class="text-muted">New holes are found in old boxes every week.</span></li></ul>
+  <h3 class="mt-10 font-display text-2xl font-extrabold">Istio routing</h3>
+  <ul class="mt-3 space-y-2"><li class="rule"><strong>Name a subset in the DestinationRule before a VirtualService uses it.</strong> <span class="text-muted">Remove it from the VirtualService before deleting the subset.</span></li><li class="rule"><strong>Name Service ports by protocol (<code>http</code>).</strong> <span class="text-muted">Istio uses the name to know what kind of traffic it is.</span></li><li class="rule"><strong>Never route to a version with no ready pods.</strong> <span class="text-muted">The lab scripts refuse to.</span></li><li class="rule"><strong>Save the old VirtualService before each change.</strong> <span class="text-muted">The scripts keep copies in <code>backups/</code>.</span></li><li class="rule"><strong>Run <code>istioctl analyze</code> after changes.</strong> <span class="text-muted">It catches rules that point at nothing.</span></li><li class="rule"><strong>Attach security rules to the app label, not a version label.</strong> <span class="text-muted">Then the next version is protected automatically.</span></li></ul>
+  <h3 class="mt-10 font-display text-2xl font-extrabold">Settings</h3>
+  <ul class="mt-3 space-y-2"><li class="rule"><strong>New ConfigMap, new name, for every change.</strong> <span class="text-muted">Old pods and undo both keep working.</span></li><li class="rule"><strong>Mark ConfigMaps immutable.</strong> <span class="text-muted">Nobody edits them by accident.</span></li><li class="rule"><strong>No secrets in ConfigMaps.</strong> <span class="text-muted">A ConfigMap is a notice board.</span></li><li class="rule"><strong>Record why each change was made.</strong> <span class="text-muted">The scripts set a change-cause note you can read with <code>kubectl rollout history</code>.</span></li></ul>
+  <h3 class="mt-10 font-display text-2xl font-extrabold">Security</h3>
+  <ul class="mt-3 space-y-2"><li class="rule"><strong>Run as a normal user with a read-only filesystem and no extra powers.</strong> <span class="text-muted">A break-in to the app then stays small.</span></li><li class="rule"><strong>Enforce the restricted Pod Security Standard wherever you can.</strong> <span class="text-muted">The cluster refuses the next unsafe pod for you.</span></li><li class="rule"><strong>Every app gets its own service account, with no token unless it needs one.</strong> <span class="text-muted">A badge with no powers is worth nothing to a thief.</span></li><li class="rule"><strong>Never bind an app to cluster-admin.</strong> <span class="text-muted">It is the master key to everything.</span></li><li class="rule"><strong>Default-deny NetworkPolicy in every namespace, then small allow rules.</strong> <span class="text-muted">Lock everything, open what you need.</span></li><li class="rule"><strong>Strict mTLS, then guest lists (AuthorizationPolicy).</strong> <span class="text-muted">First know who is calling, then decide if they may.</span></li><li class="rule"><strong>Scan YAML before it is applied and images before they ship.</strong> <span class="text-muted">Cheapest place to catch a problem.</span></li><li class="rule"><strong>Treat any secret that was ever in plain text as leaked.</strong> <span class="text-muted">Change it. Do not just move it.</span></li><li class="rule"><strong>Set requests and limits on everything.</strong> <span class="text-muted">One app must not be able to starve its neighbors.</span></li><li class="rule"><strong>Use more than one layer.</strong> <span class="text-muted">One mistake should never be enough to leave the door open.</span></li></ul>
+</section>
+    
+<section id="trouble" class="scroll-mt-6 border-t border-line py-12">
+  <p class="kicker">Stuck?</p>
+  <h2 class="font-display text-3xl font-extrabold sm:text-4xl">When something goes wrong</h2>
+  
+  <p class="lead">Find what you see in the left column. And remember the loop: after a change, give it a few seconds before you worry.</p>
+  <div class="table-wrap"><table ><thead><tr><th>What you see</th><th>Most likely cause</th><th>What to do</th></tr></thead><tbody><tr><td>A pod is stuck in <code>Pending</code></td><td>No node matches its must-have rule, or the matching nodes are closed or full.</td><td><code>kubectl -n school describe pod &lt;pod&gt;</code> and read Events. Then <code>kubectl get nodes -L pool,speed</code>.</td></tr><tr><td><code>ImagePullBackOff</code></td><td>The image is not inside the kind nodes.</td><td>Run <code>06-build-images.sh</code> and <code>07-load-images.sh</code>.</td></tr><tr><td>Pods show <code>1/1</code> instead of <code>2/2</code></td><td>They started before the namespace had the injection label, so they have no sidecar.</td><td><code>kubectl -n school rollout restart deployment/&lt;name&gt;</code>.</td></tr><tr><td>The traffic test says <code>No answer</code></td><td>The front door is not reachable, or the card points at a version with no ready pods.</td><td><code>19-show-placement.sh</code>, then <code>09-apply-routing.sh</code>.</td></tr><tr><td>The split does not match the card</td><td>Too few test shoppers, or pods without sidecars.</td><td>Run <code>10-test-traffic.sh 200</code>. Check for <code>2/2</code>.</td></tr><tr><td>&quot;kubectl is pointed at ...&quot; and the script stops</td><td>kubectl is set to another cluster. The script is protecting you.</td><td><code>kubectl config use-context kind-school</code>.</td></tr><tr><td>A drain never finishes</td><td>A pod has no other node it may use, or a budget would be broken.</td><td><code>kubectl get pods -A | grep Pending</code>. Widen the affinity rule or <code>23-uncordon-node.sh</code>.</td></tr><tr><td>&quot;violates PodSecurity&quot; when a pod starts</td><td>The namespace enforces a rule book the pod does not follow.</td><td>Fix the pod (see <code>examples/security/01-safe-pod.yaml</code>). Do not weaken the namespace.</td></tr><tr><td>After fix 10 or 11 an app cannot call the School Store</td><td>It has no sidecar (fix 10) or is not on the guest list (fix 11).</td><td>Give it a sidecar, or add an allow rule like <code>examples/security/08-guest-list-by-namespace.yaml</code>.</td></tr><tr><td><code>kind load</code> fails</td><td>Docker and kind disagree about the image format on some setups.</td><td>Save to a file and load that: the error message from <code>07-load-images.sh</code> shows the two commands.</td></tr></tbody></table></div>
+</section>
+    
+<section id="references" class="scroll-mt-6 border-t border-line py-12">
+  <p class="kicker">Keep reading</p>
+  <h2 class="font-display text-3xl font-extrabold sm:text-4xl">References</h2>
+  
+  <p class="lead">The official pages behind this handbook.</p>
+  <div class="mt-4 grid gap-6 md:grid-cols-2">
+    <div><h3 class="font-display text-xl font-extrabold">How Kubernetes works</h3><ul class="mt-2 space-y-1"><li><a href="https://kubernetes.io/docs/concepts/overview/components/" target="_blank" rel="noopener">Kubernetes components (API server, etcd, scheduler, kubelet)</a></li><li><a href="https://kubernetes.io/docs/concepts/architecture/controller/" target="_blank" rel="noopener">Controllers and the control loop (with the thermostat picture)</a></li><li><a href="https://kubernetes.io/docs/concepts/overview/working-with-objects/" target="_blank" rel="noopener">Objects in Kubernetes: spec (desired) and status (actual)</a></li><li><a href="https://kubernetes.io/docs/concepts/scheduling-eviction/kube-scheduler/" target="_blank" rel="noopener">The Kubernetes scheduler</a></li><li><a href="https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/" target="_blank" rel="noopener">Pod lifecycle</a></li><li><a href="https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/" target="_blank" rel="noopener">ReplicaSet</a></li><li><a href="https://kubernetes.io/docs/concepts/services-networking/service/" target="_blank" rel="noopener">Service</a></li><li><a href="https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/" target="_blank" rel="noopener">Labels and selectors</a></li><li><a href="https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/" target="_blank" rel="noopener">Liveness, readiness and startup probes</a></li><li><a href="https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/" target="_blank" rel="noopener">Resource requests and limits</a></li></ul></div><div><h3 class="font-display text-xl font-extrabold">Command references</h3><ul class="mt-2 space-y-1"><li><a href="https://kubernetes.io/docs/reference/kubectl/" target="_blank" rel="noopener">kubectl reference</a></li><li><a href="https://kubernetes.io/docs/reference/kubectl/quick-reference/" target="_blank" rel="noopener">kubectl quick reference (cheat sheet)</a></li><li><a href="https://kind.sigs.k8s.io/docs/user/quick-start/" target="_blank" rel="noopener">kind: quick start</a></li><li><a href="https://kind.sigs.k8s.io/docs/user/configuration/" target="_blank" rel="noopener">kind: cluster configuration</a></li><li><a href="https://istio.io/latest/docs/reference/commands/istioctl/" target="_blank" rel="noopener">istioctl reference</a></li><li><a href="https://istio.io/latest/docs/ops/deployment/architecture/" target="_blank" rel="noopener">Istio architecture (istiod, sidecars)</a></li><li><a href="https://istio.io/latest/docs/concepts/traffic-management/" target="_blank" rel="noopener">Istio traffic management concepts</a></li><li><a href="https://docs.docker.com/reference/cli/docker/" target="_blank" rel="noopener">Docker CLI reference</a></li><li><a href="https://docs.docker.com/build/building/multi-stage/" target="_blank" rel="noopener">Docker multi-stage builds</a></li></ul></div><div><h3 class="font-display text-xl font-extrabold">Kubernetes: scheduling</h3><ul class="mt-2 space-y-1"><li><a href="https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/" target="_blank" rel="noopener">Assigning Pods to Nodes (node affinity)</a></li><li><a href="https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/" target="_blank" rel="noopener">Taints and Tolerations</a></li><li><a href="https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/" target="_blank" rel="noopener">Pod Topology Spread Constraints</a></li><li><a href="https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/" target="_blank" rel="noopener">Safely Drain a Node</a></li></ul></div><div><h3 class="font-display text-xl font-extrabold">Kubernetes: workloads and settings</h3><ul class="mt-2 space-y-1"><li><a href="https://kubernetes.io/docs/concepts/workloads/controllers/deployment/" target="_blank" rel="noopener">Deployments (rolling updates, rollout undo)</a></li><li><a href="https://kubernetes.io/docs/concepts/configuration/configmap/" target="_blank" rel="noopener">ConfigMaps (including immutable ConfigMaps)</a></li><li><a href="https://kubernetes.io/docs/tasks/run-application/configure-pdb/" target="_blank" rel="noopener">Specifying a Disruption Budget</a></li><li><a href="https://kubernetes.io/docs/concepts/containers/images/" target="_blank" rel="noopener">Images (tags, digests, pull policy)</a></li></ul></div><div><h3 class="font-display text-xl font-extrabold">Kubernetes: security</h3><ul class="mt-2 space-y-1"><li><a href="https://kubernetes.io/docs/concepts/security/" target="_blank" rel="noopener">Security (overview of all topics)</a></li><li><a href="https://kubernetes.io/docs/concepts/security/pod-security-standards/" target="_blank" rel="noopener">Pod Security Standards</a></li><li><a href="https://kubernetes.io/docs/concepts/security/pod-security-admission/" target="_blank" rel="noopener">Pod Security Admission</a></li><li><a href="https://kubernetes.io/docs/concepts/security/service-accounts/" target="_blank" rel="noopener">Service Accounts</a></li><li><a href="https://kubernetes.io/docs/concepts/security/rbac-good-practices/" target="_blank" rel="noopener">RBAC Good Practices</a></li><li><a href="https://kubernetes.io/docs/concepts/security/secrets-good-practices/" target="_blank" rel="noopener">Good practices for Kubernetes Secrets</a></li><li><a href="https://kubernetes.io/docs/concepts/security/linux-kernel-security-constraints/" target="_blank" rel="noopener">Linux kernel security constraints for Pods</a></li><li><a href="https://kubernetes.io/docs/concepts/security/security-checklist/" target="_blank" rel="noopener">Security Checklist</a></li><li><a href="https://kubernetes.io/docs/concepts/security/application-security-checklist/" target="_blank" rel="noopener">Application Security Checklist</a></li><li><a href="https://kubernetes.io/docs/concepts/services-networking/network-policies/" target="_blank" rel="noopener">Network Policies</a></li></ul></div><div><h3 class="font-display text-xl font-extrabold">Istio</h3><ul class="mt-2 space-y-1"><li><a href="https://istio.io/latest/docs/tasks/traffic-management/traffic-shifting/" target="_blank" rel="noopener">Traffic Shifting</a></li><li><a href="https://istio.io/latest/docs/reference/config/networking/virtual-service/" target="_blank" rel="noopener">Virtual Service reference</a></li><li><a href="https://istio.io/latest/docs/reference/config/networking/destination-rule/" target="_blank" rel="noopener">Destination Rule reference</a></li><li><a href="https://istio.io/latest/docs/ops/best-practices/traffic-management/" target="_blank" rel="noopener">Traffic management best practices</a></li><li><a href="https://istio.io/latest/docs/reference/config/security/peer_authentication/" target="_blank" rel="noopener">PeerAuthentication (mutual TLS)</a></li><li><a href="https://istio.io/latest/docs/reference/config/security/authorization-policy/" target="_blank" rel="noopener">Authorization Policy</a></li><li><a href="https://istio.io/latest/docs/setup/additional-setup/pod-security-admission/" target="_blank" rel="noopener">Install Istio with Pod Security Admission</a></li><li><a href="https://istio.io/latest/docs/releases/supported-releases/" target="_blank" rel="noopener">Supported releases</a></li></ul></div><div><h3 class="font-display text-xl font-extrabold">Tools used in the lab</h3><ul class="mt-2 space-y-1"><li><a href="https://kind.sigs.k8s.io/docs/user/quick-start/" target="_blank" rel="noopener">kind quick start</a></li><li><a href="https://hub.docker.com/_/eclipse-temurin" target="_blank" rel="noopener">Eclipse Temurin images (Java 17, 21, 25)</a></li><li><a href="https://github.com/stackrox/kube-linter" target="_blank" rel="noopener">kube-linter</a></li><li><a href="https://github.com/aquasecurity/trivy" target="_blank" rel="noopener">Trivy</a></li><li><a href="https://github.com/aquasecurity/trivy/security/advisories/GHSA-69fq-xp46-6x23" target="_blank" rel="noopener">Trivy supply chain advisory, March 2026</a></li><li><a href="https://github.com/kubescape/kubescape" target="_blank" rel="noopener">kubescape</a></li><li><a href="https://github.com/aquasecurity/kube-bench" target="_blank" rel="noopener">kube-bench</a></li></ul></div>
+  </div>
+  <p class="mt-8 text-sm text-muted">Checked against a Kubernetes 1.37 API server and the Istio 1.32 resource definitions. Needs Istio 1.22 or newer. The companion files in this folder are <code>tutorial.html</code> (the step-by-step page with a quiz) and the Word guide.</p>
+</section>
+  </main>
+</div>
+
+<script>
+// ---------- small helpers ----------
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+const calmMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// ---------- The control loop simulator ----------
+// A tiny pretend ReplicaSet controller. It does what the real one does:
+// LOOK at the pods, COMPARE with the wish, ACT on one difference, repeat.
+const sim = { desired: 2, pods: [], phase: -1, running: !calmMotion };
+const LETTERS = "bcdfghjkmnpqrstvwxz2456789";
+
+function newPod(state) {
+  let tail = "";
+  for (let i = 0; i < 5; i += 1) tail += LETTERS[Math.floor(Math.random() * LETTERS.length)];
+  return { name: `school-store-${tail}`, state, seen: 0 };
+}
+function say(text) {
+  $("#sim-message").textContent = text;
+}
+function note(text) {
+  const item = document.createElement("li");
+  item.textContent = text;
+  const list = $("#sim-log");
+  list.prepend(item);
+  while (list.children.length > 5) list.lastElementChild.remove();
+}
+function paintSim() {
+  $("#sim-desired").textContent = String(sim.desired);
+  const tokens = sim.pods.map((pod) => {
+    const token = document.createElement("div");
+    token.className = `pod ${pod.state}`;
+    const name = document.createElement("span");
+    name.className = "pod-name";
+    name.textContent = pod.name;
+    const state = document.createElement("span");
+    state.className = "pod-state";
+    state.textContent = pod.state === "ready" ? "ready" : "starting...";
+    token.append(name, state);
+    return token;
+  });
+  if (!tokens.length) {
+    const empty = document.createElement("p");
+    empty.className = "text-sm opacity-80";
+    empty.textContent = "No pods. The store is closed.";
+    tokens.push(empty);
+  }
+  $("#sim-pods").replaceChildren(...tokens);
+  $$(".phase-chip").forEach((chip, i) => chip.classList.toggle("on", i === sim.phase));
+  $("#sim-toggle").textContent = sim.running ? "Pause the loop" : "Resume the loop";
+}
+function stepSim() {
+  sim.phase = (sim.phase + 1) % 3;
+  const have = sim.pods.length;
+  const gap = sim.desired - have;
+  if (sim.phase === 0) {
+    // A new pod needs a moment before it passes its health check.
+    sim.pods.forEach((pod) => {
+      if (pod.state !== "starting") return;
+      pod.seen += 1;
+      if (pod.seen >= 2) pod.state = "ready";
+    });
+    const ready = sim.pods.filter((pod) => pod.state === "ready").length;
+    say(`LOOK: I count ${have} pod${have === 1 ? "" : "s"}. ${ready} ${ready === 1 ? "is" : "are"} ready.`);
+  } else if (sim.phase === 1) {
+    if (gap === 0) say(`COMPARE: the wish says ${sim.desired}. I found ${have}. They match.`);
+    else if (gap > 0) say(`COMPARE: the wish says ${sim.desired}. I found ${have}. ${gap} missing.`);
+    else say(`COMPARE: the wish says ${sim.desired}. I found ${have}. ${-gap} too many.`);
+  } else if (gap > 0) {
+    const pod = newPod("starting");
+    sim.pods.push(pod);
+    say("ACT: start one new pod. Then look again.");
+    note(`Started ${pod.name}: wanted ${sim.desired}, had ${have}.`);
+  } else if (gap < 0) {
+    const pod = sim.pods.pop();
+    say("ACT: stop one pod. Then look again.");
+    note(`Stopped ${pod.name}: wanted ${sim.desired}, had ${have}.`);
+  } else {
+    say("ACT: nothing to do. Look again soon.");
+  }
+  paintSim();
+}
+function changeWish(by) {
+  const next = Math.max(0, Math.min(6, sim.desired + by));
+  if (next === sim.desired) return;
+  sim.desired = next;
+  note(`You changed the wish to ${next}. That is all "kubectl apply" does.`);
+  paintSim();
+}
+$("#sim-more").addEventListener("click", () => changeWish(1));
+$("#sim-less").addEventListener("click", () => changeWish(-1));
+$("#sim-crash").addEventListener("click", () => {
+  if (!sim.pods.length) return;
+  const [gone] = sim.pods.splice(Math.floor(Math.random() * sim.pods.length), 1);
+  say("A pod just crashed. Nobody runs a command. Watch the loop notice.");
+  note(`${gone.name} crashed.`);
+  paintSim();
+});
+$("#sim-toggle").addEventListener("click", () => {
+  sim.running = !sim.running;
+  paintSim();
+});
+$("#sim-step").addEventListener("click", stepSim);
+setInterval(() => {
+  if (sim.running && !document.hidden) stepSim();
+}, 1400);
+
+sim.pods = [newPod("ready"), newPod("ready")];
+paintSim();
+say(sim.running ? "The loop is running. Change the wish, or break something." : "The loop is paused. Press Step once to walk through it.");
+
+// ---------- Command finder ----------
+let activeTool = "all";
+function filterCommands() {
+  const words = $("#cmd-filter").value.trim().toLowerCase();
+  const rows = $$("#cmd-table tbody tr");
+  let shown = 0;
+  rows.forEach((row) => {
+    const match = (activeTool === "all" || row.dataset.tool === activeTool) && (!words || row.dataset.text.includes(words));
+    row.hidden = !match;
+    if (match) shown += 1;
+  });
+  $("#cmd-count").textContent = `Showing ${shown} of ${rows.length} commands.`;
+}
+$("#cmd-filter").addEventListener("input", filterCommands);
+$$(".tool-btn").forEach((button) => {
+  button.addEventListener("click", () => {
+    activeTool = button.dataset.tool;
+    $$(".tool-btn").forEach((other) => other.setAttribute("aria-pressed", String(other === button)));
+    filterCommands();
+  });
+});
+filterCommands();
+
+// ---------- Script finder ----------
+function filterScripts() {
+  const words = $("#script-filter").value.trim().toLowerCase();
+  const rows = $$(".script-row");
+  let shown = 0;
+  rows.forEach((row) => {
+    const match = !words || row.dataset.text.includes(words);
+    row.hidden = !match;
+    if (match) shown += 1;
+  });
+  $("#script-count").textContent = `Showing ${shown} of ${rows.length} scripts.`;
+}
+$("#script-filter").addEventListener("input", filterScripts);
+filterScripts();
+
+// ---------- Copy buttons ----------
+document.addEventListener("click", async (event) => {
+  const button = event.target.closest(".copy-btn");
+  if (!button) return;
+  try {
+    await navigator.clipboard.writeText(button.dataset.copy);
+    button.textContent = "Copied";
+  } catch {
+    // Copying was refused. Select the text so Ctrl+C / Cmd+C works.
+    const range = document.createRange();
+    range.selectNodeContents(button.previousElementSibling);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    button.textContent = "Selected";
+  }
+  setTimeout(() => {
+    button.textContent = "Copy";
+  }, 1600);
+});
+
+// ---------- Contents: smooth jumps and "you are here" ----------
+$$("[data-jump]").forEach((link) => {
+  link.addEventListener("click", (event) => {
+    const target = document.getElementById(link.dataset.jump);
+    if (!target) return;
+    event.preventDefault();
+    target.scrollIntoView({ behavior: calmMotion ? "auto" : "smooth", block: "start" });
+  });
+});
+if ("IntersectionObserver" in window) {
+  const watcher = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        $$("[data-jump]").forEach((link) => {
+          link.setAttribute("aria-current", String(link.dataset.jump === entry.target.id));
+        });
+      });
+    },
+    { rootMargin: "-20% 0px -70% 0px" }
+  );
+  $$("main > section").forEach((part) => watcher.observe(part));
+}
+
+</script>
+</body>
+</html>
